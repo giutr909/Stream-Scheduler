@@ -99,11 +99,6 @@ class Scheduler:
         except Exception:
             log.exception("Falha ao apagar dados antigos")
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     # ------------------------------------------------------------- rotinas
     def _routines_if_due(self) -> None:
         now = time.monotonic()
@@ -200,12 +195,9 @@ class Scheduler:
             warning = tr("Transmissão criada, mas falhou ao vincular a chave: {error}", error=api_error(e)[1])
         except Exception as e:  # noqa: BLE001
             warning = tr("Transmissão criada, mas falhou ao vincular a chave: {error}", error=type(e).__name__)
-<<<<<<< HEAD
         thumb_warning = self._upload_routine_thumb(routine_id, bid, start)
         if thumb_warning:
             warning = f"{warning} · {thumb_warning}" if warning else thumb_warning
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
         job = self.store.add_job(bid, title, start, end, routine["auto_stop"] and bool(end), routine["wait_minutes"])
         self.store.finish_run(run_id, "created", warning, job_id=job["id"])
         self.store.update_routine(routine_id, last_error=warning)
@@ -215,7 +207,6 @@ class Scheduler:
         self._routine_retry.pop(routine_id, None)
         return True
 
-<<<<<<< HEAD
     def _upload_routine_thumb(self, routine_id: int, broadcast_id: str, start) -> str | None:
         """Envia a miniatura da ocorrência (a do dia da semana tem prioridade sobre a geral).
         Falhar aqui não impede a transmissão: retorna o aviso, ou None."""
@@ -233,8 +224,6 @@ class Scheduler:
         except Exception as e:  # noqa: BLE001
             return tr("Miniatura não enviada: {error}", error=type(e).__name__)
 
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     def _routine_failed(self, routine: dict, reason: str, message: str) -> None:
         if reason in QUOTA_REASONS:
             self._quota_backoff_until = time.monotonic() + QUOTA_BACKOFF_SECONDS
@@ -245,10 +234,6 @@ class Scheduler:
             self.store.update_routine(routine["id"], last_error=message)
             self.store.log(None, "error", f"[{routine['name']}] {message}")
 
-<<<<<<< HEAD
->>>>>>> Stashed changes
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     # ----------------------------------------------------------------- tick
     def tick(self) -> None:
         jobs = self.store.active_jobs()

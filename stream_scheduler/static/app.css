@@ -278,11 +278,6 @@ tbody tr:hover td { background: rgba(255,255,255,.015); }
 .drop { border: 2px dashed var(--line); border-radius: var(--radius); padding: 28px 20px; text-align: center; cursor: pointer; color: var(--muted); margin-top: 12px; }
 .drop:hover, .drop.drag { border-color: var(--blue); color: var(--text); }
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 /* ---------- rotinas ---------- */
 .rt-list { display: flex; flex-direction: column; gap: 10px; }
 .rt { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; background: var(--panel); border: 1px solid var(--line);
@@ -303,7 +298,6 @@ tbody tr:hover td { background: rgba(255,255,255,.015); }
 .day-chip:hover { color: var(--text); }
 .day-chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
 .day-chip:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-<<<<<<< HEAD
 .rt-thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; }
 .rt-thumb { position: relative; aspect-ratio: 16/9; border: 1px dashed var(--line); border-radius: 8px; background: var(--panel2) center/cover no-repeat;
   cursor: pointer; display: flex; align-items: flex-end; padding: 0; color: var(--muted); font: inherit; overflow: hidden; }
@@ -313,8 +307,6 @@ tbody tr:hover td { background: rgba(255,255,255,.015); }
 .rt-thumb:not(.has) .lbl { background: transparent; color: inherit; text-align: center; padding-bottom: 40%; }
 .rt-thumb .x { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: rgba(0,0,0,.75);
   color: #fff; cursor: pointer; font-size: 13px; line-height: 22px; padding: 0; }
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 .rt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .rt-preview { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .rt-prev-row { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
@@ -324,10 +316,6 @@ tbody tr:hover td { background: rgba(255,255,255,.015); }
   .rt .actions { padding-top: 10px; border-top: 1px solid var(--line); }
 }
 
-<<<<<<< HEAD
->>>>>>> Stashed changes
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 /* ---------- diálogos e avisos ---------- */
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 20px;
   width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto; }

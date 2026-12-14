@@ -299,11 +299,6 @@ Além dos estados do diagrama, existe **Cancelado**: o agendamento foi cancelado
 
 Se você encerrar a transmissão fora do app (pelo YouTube Studio, por exemplo), o app percebe em até 5 minutos e marca o agendamento como **Concluído**.
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 ## Rotinas: transmissões recorrentes
 
 Use uma rotina quando a mesma transmissão se repete toda semana: um culto de domingo, uma live às terças e quintas, uma aula de segunda a sexta. Você configura uma vez e o app cria cada transmissão no YouTube, com o título certo, e coloca no ar no horário.
@@ -321,7 +316,6 @@ Clique em **Rotinas** no menu e depois em **+ Nova rotina**.
 3. **Início** e **Término**: o horário de cada transmissão, no fuso do computador. Se o término for menor que o início (por exemplo, 23:00 a 01:00), a transmissão passa da meia-noite. O término é opcional, mas é necessário para encerrar automaticamente.
 4. **Modelo do título** e **Modelo da descrição**: o texto de cada transmissão, com marcadores que o app troca pelos dados da data (veja a tabela abaixo). Clique num campo e depois num marcador para inseri-lo onde está o cursor.
 5. **Próximas transmissões**: a pré-visualização mostra as cinco próximas datas e o título que cada uma vai ter. Confira antes de salvar.
-<<<<<<< HEAD
 6. **Miniaturas**: clique em **Todos os dias** para escolher a imagem usada em todas as transmissões da rotina. Para usar outra imagem num dia específico, clique no quadro daquele dia (aparece um quadro para cada dia marcado). A imagem do dia tem prioridade sobre a de todos os dias. O **✕** remove a imagem. Imagens grandes viram JPG 1280×720 com menos de 2 MB, e os dados da foto (como a localização do GPS) são apagados. As miniaturas só são enviadas ao YouTube se o canal for verificado ([youtube.com/verify](https://www.youtube.com/verify)).
 7. **Chave de transmissão**: a chave em que o encoder vai enviar o sinal. Use uma chave reutilizável (todas as criadas pelo app são).
 8. **Privacidade**, **Latência**, **DVR** e **Conteúdo para crianças**: as mesmas opções da transmissão avulsa, aplicadas a todas as transmissões da rotina.
@@ -330,15 +324,6 @@ Clique em **Rotinas** no menu e depois em **+ Nova rotina**.
 11. **Próximo número do marcador {n}**: o número que a próxima transmissão vai receber. Se a sua live já está no episódio 42, coloque 43.
 12. **Encerrar automaticamente no horário de término**: encerra cada transmissão sozinho no término.
 13. **Rotina ativa**: desmarque para salvar a rotina sem começar a usá-la.
-=======
-6. **Chave de transmissão**: a chave em que o encoder vai enviar o sinal. Use uma chave reutilizável (todas as criadas pelo app são).
-7. **Privacidade**, **Latência**, **DVR** e **Conteúdo para crianças**: as mesmas opções da transmissão avulsa, aplicadas a todas as transmissões da rotina.
-8. **Criar no YouTube com antecedência de**: quanto tempo antes do início o app cria a transmissão no YouTube (de 1 hora a 7 dias). Com 1 dia, a transmissão de domingo aparece no YouTube no sábado, e o público já pode ver o aviso "programada".
-9. **Esperar sinal do encoder por até**: o mesmo tempo de espera do início automático.
-10. **Próximo número do marcador {n}**: o número que a próxima transmissão vai receber. Se a sua live já está no episódio 42, coloque 43.
-11. **Encerrar automaticamente no horário de término**: encerra cada transmissão sozinho no término.
-12. **Rotina ativa**: desmarque para salvar a rotina sem começar a usá-la.
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
 Clique em **Salvar rotina**. Em até um minuto, as transmissões que estiverem dentro da antecedência aparecem em **Transmissões** e em **Agendamentos**.
 
@@ -369,11 +354,7 @@ Os marcadores também funcionam em inglês (`{date}`, `{time}`, `{end}`, `{weekd
 
 ### Como a rotina trabalha
 
-<<<<<<< HEAD
 A cada minuto o app confere as rotinas ativas. Quando a próxima data entra na antecedência, ele cria a transmissão no YouTube, vincula a chave, envia a miniatura do dia (ou a de todos os dias) e cria o agendamento de início automático. Se o YouTube recusar a miniatura, a transmissão é criada mesmo assim e o aviso aparece na rotina; envie a foto depois em **Transmissões → Editar**, se quiser. A partir daí, tudo segue como em [Como o início automático funciona](#como-o-início-automático-funciona).
-=======
-A cada minuto o app confere as rotinas ativas. Quando a próxima data entra na antecedência, ele cria a transmissão no YouTube, vincula a chave e cria o agendamento de início automático. A partir daí, tudo segue como em [Como o início automático funciona](#como-o-início-automático-funciona).
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
 Na lista de rotinas, **Últimas** mostra as datas já criadas: verde quando deu certo, vermelho quando falhou (passe o mouse para ver o motivo). Se o YouTube recusar a criação, o erro aparece em vermelho na rotina e no **Log**, e o app tenta de novo depois de 10 minutos, depois de 20, 40, e assim por diante, até 6 horas. Editar ou reativar a rotina faz o app tentar na hora.
 
@@ -381,14 +362,8 @@ Cuidados:
 
 - O app precisa estar aberto (pode ser só na bandeja) para criar as transmissões. Se ficar fechado, as datas que passaram nesse tempo são puladas; ele não cria transmissões no passado.
 - Cada data é registrada antes de o app pedir a criação ao YouTube, então a mesma data nunca vira duas transmissões. Se o app ou a internet cair bem no meio do pedido, a data fica como **falhou** com o aviso "confira no YouTube": veja em **Transmissões** se ela foi criada e, se não foi, crie-a à mão.
-<<<<<<< HEAD
 - Cada transmissão criada por rotina gasta cerca de 100 unidades da cota diária da API, ou 150 com miniatura (veja [Limites e boas práticas](#limites-e-boas-práticas)).
 
->>>>>>> Stashed changes
-=======
-- Cada transmissão criada por rotina gasta cerca de 100 unidades da cota diária da API (veja [Limites e boas práticas](#limites-e-boas-práticas)).
-
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 ## Configurações
 
 ![Tela Configurações com conta conectada, inicialização automática, hora oficial NTP, credenciais e informações do app](images/07-configuracoes.png)
@@ -440,14 +415,7 @@ Para investigar outros problemas, abra o **Log** no menu: ele registra cada pass
 | Listar transmissões ou chaves, conferir o sinal | 1 unidade |
 | Criar, editar, excluir, vincular chave, iniciar ou encerrar | 50 unidades |
 | Enviar foto | 50 unidades |
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
 | Transmissão criada por uma rotina (criar + vincular chave) | cerca de 100 unidades (150 com miniatura) |
->>>>>>> Stashed changes
-=======
-| Transmissão criada por uma rotina (criar + vincular chave) | cerca de 100 unidades |
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
 O monitor de sinal gasta 1 unidade a cada 20 segundos, só com a janela visível. Enquanto espera o encoder no horário de início, o agendador gasta 2 unidades a cada 15 segundos. Se a cota acabar, ela renova à meia-noite do horário do Pacífico (EUA). Conferir as rotinas não gasta cota: só a criação de cada transmissão. Para não esgotar a cota, o app cria no máximo 5 transmissões por minuto e, se o YouTube avisar que a cota acabou, pausa as rotinas por 1 hora. Você pode ter até 50 rotinas.
 
@@ -461,15 +429,7 @@ Os dados do app ficam na pasta `%LOCALAPPDATA%\StreamScheduler` (cole esse ender
 | --- | --- |
 | `client_secret.json` | A credencial do Google Cloud |
 | `token.bin` | O login da sua conta do YouTube, cifrado com a proteção do Windows (só o seu usuário, neste computador, consegue abrir) |
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-| `scheduler.db` | Agendamentos e log. Agendamentos encerrados e eventos com mais de 30 dias são apagados automaticamente |
-=======
 | `scheduler.db` | Agendamentos, rotinas (com as miniaturas delas) e log. Agendamentos encerrados, o histórico das rotinas e eventos com mais de 30 dias são apagados automaticamente |
->>>>>>> Stashed changes
-=======
-| `scheduler.db` | Agendamentos, rotinas e log. Agendamentos encerrados, o histórico das rotinas e eventos com mais de 30 dias são apagados automaticamente |
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 | `instance.json` | Dados da execução atual do app (porta e chave de acesso temporária) |
 | `stream-scheduler.log` | Registro técnico, para diagnóstico |
 

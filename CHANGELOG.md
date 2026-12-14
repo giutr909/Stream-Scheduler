@@ -26,11 +26,6 @@ Rotinas: transmissões recorrentes com título automático.
 
 ### Adicionado
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 - **Rotinas (transmissões recorrentes)**: dias da semana, horário de início e de término, chave,
   privacidade e latência. O app cria cada transmissão no YouTube com antecedência configurável
   (1 hora a 7 dias), vincula a chave e agenda o início (e, se marcado, o encerramento) automático.
@@ -38,7 +33,6 @@ Rotinas: transmissões recorrentes com título automático.
   `{dia}`, `{mes}`, `{mes_nome}`, `{ano}` e o número sequencial `{n}`), com pré-visualização das
   próximas transmissões. Rotinas podem ser pausadas (o início automático das já criadas é suspenso
   e volta ao reativar), editadas e excluídas. Nova tela **Rotinas** e API `/api/routines`.
-<<<<<<< HEAD
 - **Miniaturas nas rotinas**: uma geral e, se quiser, uma diferente para cada dia da semana (a do dia
   tem prioridade). As imagens são regravadas em JPEG 1280×720 sem metadados e enviadas ao criar cada
   transmissão; se o YouTube recusar (canal não verificado), a transmissão é criada mesmo assim e o
@@ -46,12 +40,6 @@ Rotinas: transmissões recorrentes com título automático.
 - Proteções das rotinas: cada data é reservada antes de chamar a API (nunca duplica), no máximo 5
   criações por minuto, nova tentativa com espera crescente e pausa de 1 h com cota esgotada.
 - Prints `08-rotinas.png` e `09-nova-rotina.png` e o capítulo "Rotinas" no manual.
->>>>>>> Stashed changes
-=======
-- Proteções das rotinas: cada data é reservada antes de chamar a API (nunca duplica), no máximo 5
-  criações por minuto, nova tentativa com espera crescente e pausa de 1 h com cota esgotada.
-- Prints `08-rotinas.png` e `09-nova-rotina.png` e o capítulo "Rotinas" no manual.
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 - **Inglês e espanhol**, além do português: interface, mensagens do agendador, bandeja e
   instalador. O idioma vem do instalador (ou do Windows/Linux) e pode ser trocado em
   **Configurações → Idioma** (gravado em `settings.json` na pasta de dados).

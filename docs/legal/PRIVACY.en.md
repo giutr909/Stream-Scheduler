@@ -58,15 +58,7 @@ SYSTEM and administrators; on Linux, to root):
 | --- | --- | --- |
 | `client_secret.json` | The OAuth credential **you** created in Google Cloud | Until you replace or delete it |
 | `token.bin` | The account sign-in: encrypted with DPAPI on Windows; on Linux, unencrypted, readable only by your user (`0600`) | Until you click **Disconnect** (the token is also revoked at Google) |
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-| `scheduler.db` | Schedules (broadcast ID and title, times, status) and the event log | Finished schedules and events: deleted automatically after **30 days**. Everything is deleted on **Disconnect** |
-=======
 | `scheduler.db` | Schedules (broadcast ID and title, times, status), routines (name, days and times, title and description templates, thumbnails you chose, key ID and broadcast options), the history of broadcasts created by routines, and the event log | Finished schedules, routine history and events: deleted automatically after **30 days**. Routines stay until you delete them. Everything is deleted on **Disconnect** |
->>>>>>> Stashed changes
-=======
-| `scheduler.db` | Schedules (broadcast ID and title, times, status), routines (name, days and times, title and description templates, key ID and broadcast options), the history of broadcasts created by routines, and the event log | Finished schedules, routine history and events: deleted automatically after **30 days**. Routines stay until you delete them. Everything is deleted on **Disconnect** |
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 | `settings.json` | App preferences (currently only the language) | Until you delete the data folder |
 | `stream-scheduler.log` | Technical log for troubleshooting | Rotating, about 4 MB at most |
 | `webview/` | App window cache | Until you delete the folder |

@@ -241,11 +241,6 @@ _CATALOG: dict[str, tuple[str, str]] = {
     "Dados salvos, mas falhou ao trocar a chave: {error}": ("Changes saved, but switching the key failed: {error}",
                                                             "Datos guardados, pero falló el cambio de clave: {error}"),
     "(sem canal)": ("(no channel)", "(sin canal)"),
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     # rotinas
     "Criação interrompida (o app foi fechado); confira no YouTube": (
         "Creation interrupted (the app was closed); check on YouTube",
@@ -270,7 +265,6 @@ _CATALOG: dict[str, tuple[str, str]] = {
     'Rotina pausada: "{name}"': ('Routine paused: "{name}"', 'Rutina pausada: "{name}"'),
     'Rotina excluída: "{name}"': ('Routine deleted: "{name}"', 'Rutina eliminada: "{name}"'),
     "Rotina pausada": ("Routine paused", "Rutina pausada"),
-<<<<<<< HEAD
     "Miniatura não enviada: {error}": ("Thumbnail not uploaded: {error}", "Miniatura no enviada: {error}"),
     "o canal precisa ser verificado (youtube.com/verify)": (
         "the channel must be verified (youtube.com/verify)", "el canal debe estar verificado (youtube.com/verify)"),
@@ -278,10 +272,6 @@ _CATALOG: dict[str, tuple[str, str]] = {
                                           'Miniatura guardada en la rutina "{name}"'),
     "Miniatura não encontrada": ("Thumbnail not found", "Miniatura no encontrada"),
     "Rotina excluída": ("Routine deleted", "Rutina eliminada"),
->>>>>>> Stashed changes
-=======
-    "Rotina excluída": ("Routine deleted", "Rutina eliminada"),
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     # cliente do YouTube
     "Não parece um arquivo de credenciais OAuth do Google (client_secret)": (
         "This does not look like a Google OAuth credentials file (client_secret)",

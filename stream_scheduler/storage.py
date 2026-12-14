@@ -38,11 +38,6 @@ CREATE TABLE IF NOT EXISTS events (
     level    TEXT    NOT NULL,
     message  TEXT    NOT NULL
 );
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 CREATE INDEX IF NOT EXISTS events_ts ON events(ts);
 CREATE TABLE IF NOT EXISTS routines (
     id                   INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -80,7 +75,6 @@ CREATE TABLE IF NOT EXISTS routine_runs (
     created_at    TEXT    NOT NULL,
     UNIQUE (routine_id, occurrence_at)
 );
-<<<<<<< HEAD
 -- Miniaturas das rotinas, já regravadas em JPEG (imaging.prepare_thumbnail).
 -- slot: 'all' (todas as transmissões) ou '0'..'6' (só naquele dia da semana; segunda = 0).
 CREATE TABLE IF NOT EXISTS routine_thumbs (
@@ -91,9 +85,6 @@ CREATE TABLE IF NOT EXISTS routine_thumbs (
     updated_at  TEXT    NOT NULL,
     PRIMARY KEY (routine_id, slot)
 );
->>>>>>> Stashed changes
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 """
 
 JOB_FIELDS = {"title", "start_at", "end_at", "auto_stop", "wait_minutes", "state", "message"}
@@ -208,11 +199,6 @@ class Store:
             params.append(expected_state)
         return self._update(sql, params) > 0
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     def cancel_pending_jobs(self, job_ids: list[int], message: str) -> int:
         """Cancela os agendamentos que ainda não começaram (estado pending)."""
         if not job_ids:
@@ -270,7 +256,6 @@ class Store:
         with self._lock:
             n = self._conn.execute("DELETE FROM routines WHERE id = ?", (routine_id,)).rowcount
             self._conn.execute("DELETE FROM routine_runs WHERE routine_id = ?", (routine_id,))
-<<<<<<< HEAD
             self._conn.execute("DELETE FROM routine_thumbs WHERE routine_id = ?", (routine_id,))
             self._conn.commit()
         return n > 0
@@ -299,11 +284,6 @@ class Store:
             out.setdefault(rid, []).append(slot)
         return out
 
-=======
-            self._conn.commit()
-        return n > 0
-
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     def reserve_run(self, routine_id: int, occurrence_at: str) -> tuple[int, int] | None:
         """Reserva uma ocorrência antes de criar a transmissão e pega o próximo número ({n}).
         Retorna (id da reserva, número) ou None se a ocorrência já foi tratada."""
@@ -357,10 +337,6 @@ class Store:
             out.setdefault(d["routine_id"], []).append(d)
         return out
 
-<<<<<<< HEAD
->>>>>>> Stashed changes
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     # -------------------------------------------------------------- events
     def log(self, job_id: int | None, level: str, message: str) -> None:
         self._write(
@@ -388,17 +364,9 @@ class Store:
         """Apaga agendamentos, rotinas e o log (usado ao desconectar a conta)."""
         with self._lock:
             self._conn.execute("DELETE FROM jobs")
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
             self._conn.execute("DELETE FROM routines")
             self._conn.execute("DELETE FROM routine_runs")
             self._conn.execute("DELETE FROM routine_thumbs")
->>>>>>> Stashed changes
-=======
-            self._conn.execute("DELETE FROM routines")
-            self._conn.execute("DELETE FROM routine_runs")
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
             self._conn.execute("DELETE FROM events")
             self._conn.commit()
             self._conn.execute("VACUUM")  # não deixa os dados apagados nas páginas livres do arquivo

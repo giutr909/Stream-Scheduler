@@ -659,18 +659,10 @@ def cancel_job(job_id: Annotated[int, Path(ge=1)]):
     return store.get_job(job_id)
 
 
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
 # ----------------------------------------------------------------- routines
 ROUTINE_PAUSED = "Rotina pausada"  # chave do i18n; marca os agendamentos cancelados pela pausa
 RoutineId = Annotated[int, Path(ge=1, le=2**31)]
 ThumbSlot = Annotated[str, Path(pattern=r"^(all|[0-6])$")]  # geral ou dia da semana (segunda = 0)
-=======
-# ----------------------------------------------------------------- routines
-ROUTINE_PAUSED = "Rotina pausada"  # chave do i18n; marca os agendamentos cancelados pela pausa
-RoutineId = Annotated[int, Path(ge=1, le=2**31)]
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
 
 def _occurrences_view(r: dict, count: int) -> list[dict]:
@@ -680,15 +672,10 @@ def _occurrences_view(r: dict, count: int) -> list[dict]:
             for i, (s, e) in enumerate(next_occurrences(r, now, count))]
 
 
-<<<<<<< HEAD
 def _routine_view(r: dict, runs: list[dict] | None = None, thumbs: list[str] | None = None) -> dict:
     if thumbs is None:
         thumbs = store.routine_thumb_slots().get(r["id"], [])
     return {**r, "next": _occurrences_view(r, 3), "runs": runs or [], "thumbnails": thumbs}
-=======
-def _routine_view(r: dict, runs: list[dict] | None = None) -> dict:
-    return {**r, "next": _occurrences_view(r, 3), "runs": runs or []}
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
 
 def _get_routine(routine_id: int) -> dict:
@@ -709,13 +696,8 @@ def _pause_routine_jobs(routine_id: int) -> int:
 
 @app.get("/api/routines")
 def list_routines():
-<<<<<<< HEAD
     runs, thumbs = store.recent_runs(), store.routine_thumb_slots()
     return [_routine_view(r, runs.get(r["id"]), thumbs.get(r["id"], [])) for r in store.list_routines()]
-=======
-    runs = store.recent_runs()
-    return [_routine_view(r, runs.get(r["id"])) for r in store.list_routines()]
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
 
 @app.post("/api/routines/preview")
@@ -769,7 +751,6 @@ def set_routine_enabled(routine_id: RoutineId, data: EnabledIn):
     return {**_routine_view(store.get_routine(routine_id)), "affected_jobs": affected}
 
 
-<<<<<<< HEAD
 @app.put("/api/routines/{routine_id}/thumbnails/{slot}")
 async def put_routine_thumb(routine_id: RoutineId, slot: ThumbSlot, file: UploadFile = File(...)):
     """Guarda a miniatura da rotina (geral ou de um dia da semana), já regravada em JPEG."""
@@ -796,8 +777,6 @@ def delete_routine_thumb(routine_id: RoutineId, slot: ThumbSlot):
     return {"ok": True, "thumbnails": store.routine_thumb_slots().get(routine_id, [])}
 
 
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 @app.delete("/api/routines/{routine_id}")
 def delete_routine(routine_id: RoutineId):
     r = _get_routine(routine_id)
@@ -807,10 +786,6 @@ def delete_routine(routine_id: RoutineId):
     return {"ok": True, "cancelled_jobs": cancelled}
 
 
-<<<<<<< HEAD
->>>>>>> Stashed changes
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 # --------------------------------------------------------------- time/log
 @app.get("/api/time")
 def time_status():

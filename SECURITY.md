@@ -63,24 +63,15 @@ para o modo `serve`.
 - Uploads têm limite de tamanho. As imagens são validadas por formato e resolução (contra bombas de
   descompressão).
 - Toda miniatura é regravada em JPEG, então EXIF/GPS nunca vai para o YouTube.
-<<<<<<< HEAD
-<<<<<<< Updated upstream
-=======
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 - Modelos de título e descrição das rotinas são preenchidos por uma expressão regular com uma lista
   fechada de marcadores (`{data}`, `{hora}`...). O texto do usuário nunca passa por `str.format`, que
   permitiria ler atributos de objetos (`{0.__class__}`). `<` e `>` são trocados, e o título é cortado
   em 100 caracteres.
 - Rotinas: dias `0–6`, horários `HH:MM`, antecedência de 1 h a 7 dias, no máximo 50 rotinas; a chave
   escolhida é conferida no YouTube antes de salvar.
-<<<<<<< HEAD
 - Miniaturas das rotinas passam pela mesma validação das miniaturas avulsas (formato, resolução,
   regravação em JPEG sem metadados) antes de serem guardadas. São lidas só pela API local, com o
   token, e mostradas na janela como `blob:`.
->>>>>>> Stashed changes
-=======
->>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
 ### Navegador
 
