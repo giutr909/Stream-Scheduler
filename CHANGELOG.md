@@ -7,6 +7,39 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.4.1] - 2026-12-14
+
+Atualização de segurança: endurecimento do relógio oficial, permissões locais, modo `serve`,
+instalador Windows e empacotamento Linux `.deb`.
+
+### Segurança
+
+- **Relógio oficial sem rebaixamento para NTP puro**: após uma sincronização autenticada por HTTPS,
+  o app nunca sobrescreve o desvio com respostas NTP sem confirmação HTTPS; adicionada
+  `https://www.googleapis.com` como âncora HTTPS de reserva e reduzido o limite do fallback só-NTP
+  de 1 hora para 5 minutos.
+- **Permissões de pasta *fail-closed* no Windows**: `whoami.exe` e `icacls.exe` são chamados por
+  caminho absoluto em `%SystemRoot%\System32` (contra *binary planting*) e, se não for possível
+  restringir uma pasta de dados fora de `%LOCALAPPDATA%`, o app recusa iniciar em modo inseguro e
+  exibe aviso ao usuário. No Linux/POSIX, arquivos sensíveis (`instance.json`, `client_secret.json`,
+  `token.bin`) são criados diretamente com permissão `0600` atômica (`os.open`), e banco e log
+  recebem restrição ao dono.
+- **Código descartável no modo `run.py serve`**: ao abrir o navegador automaticamente, o app passa
+  um código de uso único (`#c=...`) trocado por `POST /api/session/exchange`, evitando expor o
+  `API_TOKEN` permanente nos argumentos do processo do navegador ou no histórico.
+- **Instalador Windows (`installer.iss`)**: o link opcional de download do WebView2 agora usa
+  `ShellExecAsOriginalUser` em vez de `ShellExec`, evitando abrir o navegador elevado em instalações
+  *per-machine*.
+- **Cadeia de build Linux (`.deb`) e Windows**: `build/linux/build_deb.py` agora trava `proxy-tools`,
+  executa `pip-audit` antes da compilação do sdist e depois na lista exata de *wheels* extraídos
+  (falhando se algum pacote não tiver metadados de versão), valida extração contra *Zip Slip* e
+  exibe o SHA-256 do `.deb`. `build/build.py` prioriza *wheels* binários (`--prefer-binary`).
+- **Endurecimento da API e interface**: validação estrita de `Host` e recusa de cabeçalhos
+  `Host`/`Content-Length` duplicados; timeout de 5 minutos no servidor local de login OAuth;
+  validação de URL do avatar do canal (`SAFE_AVATAR`); isolamento de proxy na comunicação de
+  instância única (`ProxyHandler({})`); limite superior em `DELETE /api/jobs/{job_id}`; erros
+  inesperados do agendador registram apenas o nome da exceção na interface.
+
 ## [1.4.0] - 2026-12-14
 
 Playlists, edição de rotinas que atualiza as transmissões já criadas e interface com fonte e ícones
@@ -137,7 +170,8 @@ Primeira versão pública.
 - Token OAuth cifrado com DPAPI e revogado no Google ao desconectar.
 - `pip-audit` obrigatório no build.
 
-[Não lançado]: https://github.com/giutr909/Stream-Scheduler/compare/v1.4.0...HEAD
+[Não lançado]: https://github.com/giutr909/Stream-Scheduler/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/giutr909/Stream-Scheduler/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/giutr909/Stream-Scheduler/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/giutr909/Stream-Scheduler/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/giutr909/Stream-Scheduler/releases/tag/v1.2.0

@@ -30,10 +30,14 @@ para o modo `serve`.
 
 - Escuta apenas em `127.0.0.1`; o modo `serve` recusa outros endereços.
 - Cada execução gera um token aleatório, que a janela do app recebe pelo fragmento da URL (`#k=…`):
-  ele nunca é enviado em requisições nem gravado em log.
+  ele nunca é enviado em requisições nem gravado em log. No modo `serve` com abertura automática do
+  navegador, um código descartável de uso único (`#c=…`) é trocado em `POST /api/session/exchange`,
+  evitando expor o token nos argumentos de processo ou no histórico do navegador.
 - Toda rota `/api/` exige o cabeçalho `X-Stream-Scheduler-Token`, o que bloqueia CSRF de sites
   abertos no navegador e o acesso de outros usuários do PC.
-- O cabeçalho `Host` é validado, contra DNS rebinding.
+- O cabeçalho `Host` é validado estritamente (contra DNS rebinding) e cabeçalhos `Host` ou
+  `Content-Length` duplicados são recusados.
+- A comunicação de instância única (`POST /api/app/show`) ignora proxies do sistema (`ProxyHandler({})`).
 - A documentação automática da API (`/docs`) é desativada.
 
 ### Segredos
@@ -50,10 +54,13 @@ para o modo `serve`.
   copiar. Se ela aparecer embutida em outro campo (endereços HLS/DASH, `?cid=`), é trocada por `{chave}`.
 - Credenciais, tokens, banco e logs ficam em `%LOCALAPPDATA%\StreamScheduler` (Windows) ou
   `~/.local/share/stream-scheduler` (Linux), fora do repositório
-  (veja o `.gitignore`). Rodando pelo código-fonte, a pasta `data/` recebe permissões só do usuário
-  atual, do SYSTEM e dos administradores, em vez de herdar as do disco.
+  (veja o `.gitignore`). Rodando pelo código-fonte ou com `STREAM_SCHEDULER_DATA`, a pasta recebe
+  permissões exclusivas do usuário atual, SYSTEM e administradores via caminhos absolutos em
+  `%SystemRoot%\System32` (`whoami.exe` / `icacls.exe`); se a restrição falhar, o app recusa iniciar
+  em modo inseguro. No POSIX, arquivos sensíveis são criados diretamente com modo `0600` (`os.open`).
 - A credencial do Google é regravada só com os campos esperados e os endpoints oficiais antes de cada
-  login, inclusive em `run.py auth`.
+  login, inclusive em `run.py auth`. O servidor local de retorno OAuth expira em 5 minutos se o login
+  não for concluído.
 - O repositório não contém nenhuma credencial: cada usuário cria a sua no Google Cloud.
 
 ### Entradas
@@ -77,8 +84,8 @@ para o modo `serve`.
 - Editar uma rotina e aplicar às transmissões já criadas muda o horário registrado de cada data sob
   a mesma trava usada pelo agendador para reservar datas, então a mesma data nunca vira duas
   transmissões. Uma rotina recém-salva só cria transmissões depois de alguns segundos.
-- Endereços de miniaturas vindos da API só são exibidos se forem de `i.ytimg.com` (com a versão
-  `?v=` opcional), porque entram num estilo CSS.
+- Endereços de miniaturas e avatares vindos da API só são exibidos se passarem por listas fechadas
+  de domínios oficiais do YouTube/Google (`i.ytimg.com`, `*.ggpht.com`, `*.googleusercontent.com`).
 - A fonte da interface (Inter, SIL OFL 1.1) e os ícones (SVG) vêm dentro do app: a janela não
   carrega nada de servidores de fontes ou de ícones.
 
@@ -91,9 +98,11 @@ para o modo `serve`.
 
 - As APIs do Google são acessadas só por HTTPS, com certificado verificado.
 - As respostas NTP são presas à consulta (socket conectado e carimbo de origem aleatório).
-- A fonte HTTPS, autenticada, é a âncora: a mediana do NTP só vale se concordar com ela (até 3 s);
-  senão, vale o HTTPS.
-- Sem HTTPS, as fontes NTP precisam concordar entre si (até 1 s) e o desvio não pode passar de 1 h.
+- A fonte HTTPS autenticada (`www.google.com`, `www.cloudflare.com` e `www.googleapis.com`) é a
+  âncora: a mediana do NTP só vale se concordar com ela (até 3 s); senão, vale o HTTPS. Uma vez
+  autenticado por HTTPS, o desvio nunca é rebaixado para NTP sem HTTPS.
+- Sem HTTPS no início, as fontes NTP precisam concordar entre si (até 1 s) e o desvio não pode
+  passar de 5 minutos.
 
 ### Agendador
 
@@ -110,7 +119,10 @@ para o modo `serve`.
 
 ### Cadeia de build
 
-- `build/build.py` roda o `pip-audit` no ambiente de build inteiro (inclusive o PyInstaller) e
-  interrompe o build se houver vulnerabilidade conhecida.
+- `build/build.py` (Windows) e `build/linux/build_deb.py` (Linux `.deb`) rodam o `pip-audit` nas
+  dependências do pacote e interrompem o build se houver vulnerabilidade conhecida (no `.deb`, o
+  sdist travado é auditado antes da compilação e a extração de *wheels* valida contra *Zip Slip*).
+- No instalador Windows (`build/installer.iss`), ações pós-instalação e abertura de links usam o
+  usuário original (`runasoriginaluser` / `ShellExecAsOriginalUser`), nunca privilégios elevados.
 - O hook `.githooks/commit-msg` recusa mensagens de commit que atribuam coautoria a ferramentas de IA.
   Para ativar num clone novo: `git config core.hooksPath .githooks`.

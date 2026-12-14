@@ -1,4 +1,4 @@
-﻿; Instalador do Stream Scheduler (Inno Setup 6)
+; Instalador do Stream Scheduler (Inno Setup 6)
 ; Compilado por build/build.py — espera o app em dist\StreamScheduler\
 
 #define AppName "Stream Scheduler"
@@ -116,7 +116,7 @@ var ErrorCode: Integer;
 begin
   if (CurStep = ssPostInstall) and (not WebView2Installed()) then
     if MsgBox(CustomMessage('NoWebView2'), mbConfirmation, MB_YESNO) = IDYES then
-      ShellExec('open', 'https://developer.microsoft.com/microsoft-edge/webview2/', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+      ShellExecAsOriginalUser('open', 'https://developer.microsoft.com/microsoft-edge/webview2/', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

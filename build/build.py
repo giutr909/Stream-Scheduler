@@ -62,8 +62,8 @@ def main() -> None:
         _run([sys.executable, "-m", "venv", ".venv"])
 
     print("Instalando dependências...")
-    _run([str(py), "-m", "pip", "install", "-q", "--disable-pip-version-check", "--upgrade", "pip", "setuptools"])
-    _run([str(py), "-m", "pip", "install", "-q", "--disable-pip-version-check", "--upgrade",
+    _run([str(py), "-m", "pip", "install", "-q", "--disable-pip-version-check", "--prefer-binary", "--upgrade", "pip", "setuptools"])
+    _run([str(py), "-m", "pip", "install", "-q", "--disable-pip-version-check", "--prefer-binary", "--upgrade",
           "-r", "requirements.txt", "pyinstaller", "pip-audit"])
 
     print("Verificando vulnerabilidades conhecidas nas dependências (pip-audit)...")

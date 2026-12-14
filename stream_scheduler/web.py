@@ -30,7 +30,7 @@ from .imaging import prepare_thumbnail
 from .routines import (MAX_AHEAD_HOURS, MAX_ROUTINES, duration_minutes, next_occurrences, occurrence_on,
                        render_description, render_title)
 from .scheduler import Scheduler
-from .security import SecurityMiddleware, restrict_file_to_owner
+from .security import SecurityMiddleware, consume_bootstrap_code, write_private_text
 from .storage import Store
 from .timeutil import clock, parse_iso, to_iso, to_utc, utcnow
 from .youtube_client import NotAuthenticated, YouTubeClient, api_error, sanitize_client_config
@@ -241,6 +241,10 @@ class LanguageIn(StrictModel):
     language: Literal["pt-BR", "en", "es"]
 
 
+class BootstrapExchangeIn(StrictModel):
+    code: str = Field(min_length=16, max_length=128)
+
+
 # --------------------------------------------------------------- helpers
 def _replace_jobs(broadcast_id: str, reason: str) -> None:
     for job in store.active_jobs_for(broadcast_id):
@@ -310,6 +314,15 @@ async def _read_limited(file: UploadFile, limit: int, what: str) -> bytes:
 @app.get("/", include_in_schema=False)
 def index():
     return FileResponse(config.STATIC_DIR / "index.html")
+
+
+@app.post("/api/session/exchange")
+def exchange_bootstrap_code(data: BootstrapExchangeIn):
+    """Troca o código descartável do modo `serve` pelo token da API (uso único)."""
+    token = consume_bootstrap_code(data.code)
+    if not token:
+        raise HTTPException(401, "Código de sessão inválido ou expirado")
+    return {"token": token}
 
 
 @app.get("/api/app")
@@ -462,9 +475,7 @@ async def upload_client_secret(file: UploadFile = File(...)):
         raise UserError(tr("Arquivo não é um JSON válido")) from e
     # Regrava só o necessário (descarta campos inesperados) e força os endpoints oficiais do Google.
     clean = sanitize_client_config(data)
-    config.CLIENT_SECRET_PATH.parent.mkdir(parents=True, exist_ok=True)
-    config.CLIENT_SECRET_PATH.write_text(json.dumps(clean), encoding="utf-8")
-    restrict_file_to_owner(config.CLIENT_SECRET_PATH)
+    write_private_text(config.CLIENT_SECRET_PATH, json.dumps(clean))
     store.log(None, "info", tr("Arquivo de credenciais OAuth importado"))
     return {"ok": True}
 
@@ -689,7 +700,7 @@ def create_job(data: JobIn):
 
 
 @app.delete("/api/jobs/{job_id}")
-def cancel_job(job_id: Annotated[int, Path(ge=1)]):
+def cancel_job(job_id: Annotated[int, Path(ge=1, le=2**31)]):
     job = store.get_job(job_id)
     if job is None:
         raise HTTPException(404, tr("Agendamento não encontrado"))

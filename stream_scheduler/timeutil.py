@@ -11,6 +11,7 @@ import socket
 import struct
 import threading
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -18,14 +19,14 @@ from email.utils import parsedate_to_datetime
 log = logging.getLogger(__name__)
 
 NTP_SERVERS = ["a.st1.ntp.br", "b.st1.ntp.br", "c.st1.ntp.br", "time.google.com", "time.cloudflare.com", "pool.ntp.org"]
-HTTP_SERVERS = ["https://www.google.com", "https://www.cloudflare.com"]
+HTTP_SERVERS = ["https://www.google.com", "https://www.cloudflare.com", "https://www.googleapis.com"]
 NTP_EPOCH = 2208988800  # segundos entre 1900-01-01 e 1970-01-01
 RESYNC_SECONDS = 1800
 MAX_OFFSET_WARNING = 2.0  # avisa se o relógio do PC estiver mais de 2 s fora
 NTP_SAMPLES = 3  # quantas fontes NTP consultar por sincronização
 HTTPS_TOLERANCE = 3.0  # o cabeçalho Date tem resolução de 1 s: NTP "concorda" se ficar a até 3 s dele
 NTP_AGREEMENT = 1.0  # sem HTTPS, as fontes NTP precisam concordar entre si dentro de 1 s
-MAX_NTP_ONLY_OFFSET = 3600  # sem a âncora HTTPS, desvio acima de 1 h é tratado como suspeito
+MAX_NTP_ONLY_OFFSET = 300  # sem a âncora HTTPS, desvio acima de 5 min é tratado como suspeito
 
 
 class OfficialClock:
@@ -34,6 +35,7 @@ class OfficialClock:
         self.source: str | None = None
         self.synced_at: float | None = None  # time.time() local da última sincronização
         self.last_error: str | None = None
+        self._https_anchored = False  # nunca rebaixa um desvio já autenticado por HTTPS para NTP puro
         self._lock = threading.Lock()
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
@@ -78,8 +80,14 @@ class OfficialClock:
             raise ValueError("somente HTTPS")
         req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "stream-scheduler"})
         t0 = time.time()
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            date = resp.headers["Date"]
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                date = resp.headers["Date"]
+        except urllib.error.HTTPError as e:
+            # Ex.: www.googleapis.com responde 404 sobre TLS verificado, mas traz o cabeçalho Date autêntico.
+            date = e.headers.get("Date") if e.headers else None
+            if not date:
+                raise
         t1 = time.time()
         server = parsedate_to_datetime(date).timestamp() + 0.5  # Date tem resolução de 1 s
         return server - (t0 + t1) / 2
@@ -114,6 +122,7 @@ class OfficialClock:
         median = ntp[(len(ntp) - 1) // 2] if ntp else None  # mediana inferior
 
         if https:
+            self._https_anchored = True
             if median and abs(median[0] - https[0]) <= HTTPS_TOLERANCE:
                 return self._apply(*median)
             if median:
@@ -121,6 +130,10 @@ class OfficialClock:
                             median[1], median[0], https[0])
             return self._apply(*https)
 
+        if self._https_anchored:
+            log.warning("Fontes HTTPS indisponíveis na ressincronização; mantendo último desvio autenticado (%.3fs)",
+                        self.offset)
+            return self._fail("fonte HTTPS indisponível; mantendo último desvio autenticado")
         if not ntp:
             return self._fail("; ".join(errors) or "nenhuma fonte respondeu")
         if len(ntp) < 2 or ntp[-1][0] - ntp[0][0] > NTP_AGREEMENT:

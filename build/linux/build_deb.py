@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import io
 import os
 import shutil
@@ -75,8 +76,8 @@ def _norm(name: str) -> str:
 # Pacotes com marcadores dependentes de SO (ex.: pythonnet no Windows) que baixamos
 # com --no-deps e complementamos com suas dependências Linux puras em Python.
 NO_DEPS_PACKAGES = {"pywebview", "pystray"}
-LINUX_EXTRA_DEPS = ["bottle", "typing-extensions", "six"]
-SDIST_PURE_PYTHON_DEPS = ["proxy-tools"]
+LINUX_EXTRA_DEPS = ["bottle>=0.13", "typing-extensions>=4.12", "six>=1.16"]
+SDIST_PURE_PYTHON_DEPS = ["proxy-tools==0.1.0"]
 
 
 def _read_requirements() -> tuple[list[str], list[str]]:
@@ -124,6 +125,7 @@ def _wheel_dist_name(whl: Path) -> str:
 def _extract_wheels(wheel_dir: Path, vendor_dir: Path) -> list[tuple[str, str, str]]:
     """Extrai wheels para vendor_dir e devolve metadados (name, version, license_text) para avisos."""
     vendor_dir.mkdir(parents=True, exist_ok=True)
+    vendor_root = vendor_dir.resolve()
     notices: dict[str, tuple[str, str, str]] = {}
 
     for whl in sorted(wheel_dir.glob("*.whl")):
@@ -167,7 +169,9 @@ def _extract_wheels(wheel_dir: Path, vendor_dir: Path) -> list[tuple[str, str, s
                         license_texts.append(zf.read(info).decode("utf-8", errors="replace").strip())
                     continue
 
-                target = vendor_dir / name
+                target = (vendor_root / name).resolve()
+                if not target.is_relative_to(vendor_root):
+                    raise RuntimeError(f"Caminho inválido no wheel {whl.name}: {name!r}")
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_bytes(zf.read(info))
 
@@ -175,6 +179,39 @@ def _extract_wheels(wheel_dir: Path, vendor_dir: Path) -> list[tuple[str, str, s
                 notices[dist_key] = (dist_name, dist_ver, "\n\n".join(license_texts))
 
     return [notices[k] for k in sorted(notices)]
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest().upper()
+
+
+def _audit_pinned_specs(specs: list[str], tmp_path: Path, label: str) -> None:
+    """Audita especificações fixas (name==version) com pip-audit antes ou depois da extração."""
+    if importlib.util.find_spec("pip_audit") is None:
+        raise SystemExit("pip-audit não encontrado neste ambiente Python. Instale com: pip install pip-audit")
+    if not specs:
+        return
+    req_file = tmp_path / f"audit-{label}.txt"
+    req_file.write_text("\n".join(specs) + "\n", encoding="utf-8")
+    print(f"Verificando vulnerabilidades conhecidas ({label}, pip-audit)...")
+    subprocess.run(
+        [sys.executable, "-m", "pip_audit", "-r", str(req_file),
+         "--no-deps", "--disable-pip", "--progress-spinner", "off"],
+        check=True,
+    )
+
+
+def _audit_vendor_packages(notices: list[tuple[str, str, str]], tmp_path: Path) -> None:
+    """Audita as versões exatas das dependências extraídas para o .deb com pip-audit."""
+    missing = [name for name, ver, _ in notices if not name or not ver]
+    if missing:
+        raise SystemExit(f"Wheel sem metadados de versão válidos (auditoria abortada): {missing}")
+    pinned = [f"{name}=={ver}" for name, ver, _ in notices]
+    _audit_pinned_specs(pinned, tmp_path, "deb-vendor")
 
 
 def _write_third_party_notices(notices: list[tuple[str, str, str]], out_path: Path) -> None:
@@ -471,6 +508,8 @@ def build_deb(arch: str, out_dir: Path) -> Path:
         if no_deps_reqs:
             _pip_download(no_deps_reqs, wheel_dir, "3.11", platforms, no_deps=True)
         if SDIST_PURE_PYTHON_DEPS:
+            # Audita a versão travada do sdist ANTES de executar pip wheel (build hooks).
+            _audit_pinned_specs(SDIST_PURE_PYTHON_DEPS, tmp_path, "sdist-prebuild")
             subprocess.run(
                 [sys.executable, "-m", "pip", "wheel", "--quiet", "--disable-pip-version-check",
                  "--no-deps", "--wheel-dir", str(wheel_dir), *SDIST_PURE_PYTHON_DEPS],
@@ -492,9 +531,10 @@ def build_deb(arch: str, out_dir: Path) -> Path:
                 print(f"Baixando pydantic-core=={pydantic_core_ver} para Python {py_ver} ({arch})...")
                 _pip_download([f"pydantic-core=={pydantic_core_ver}"], wheel_dir, py_ver, platforms)
 
-        # 2. Extrai dependências para /usr/lib/stream-scheduler/vendor.
+        # 2. Extrai dependências para /usr/lib/stream-scheduler/vendor e audita vulnerabilidades.
         print("Extraindo dependências para vendor/...")
         notices = _extract_wheels(wheel_dir, vendor_dir)
+        _audit_vendor_packages(notices, tmp_path)
 
         # 3. Copia código da aplicação e cria arquivos de integração Linux.
         print("Montando estrutura do pacote Debian...")
@@ -517,6 +557,7 @@ def build_deb(arch: str, out_dir: Path) -> Path:
 
     size_mb = deb_path.stat().st_size / (1024 * 1024)
     print(f"Pacote .deb gerado com sucesso: {deb_path} ({size_mb:.2f} MB)")
+    print(f"SHA-256: {_sha256(deb_path)}")
     return deb_path
 
 

@@ -4,8 +4,12 @@ client_secret*.json
 token.json
 token.bin
 *.db
+*.db-wal
+*.db-shm
+*.sqlite*
 *.log
 instance.json
+settings.json
 .env
 .env.*
 *.pem
@@ -37,6 +41,11 @@ CLAUDE.md
 AGENTS.md
 .continue/
 .codeium/
+.gemini/
+GEMINI.md
+.agents/
+.windsurf/
+.antigravity/
 
 # --- Editores / sistema
 .vscode/

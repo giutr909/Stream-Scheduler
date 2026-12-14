@@ -23,12 +23,13 @@ from googleapiclient.http import MediaIoBaseUpload
 
 from .errors import UserError
 from .i18n import tr
-from .security import protect, restrict_file_to_owner, unprotect
+from .security import protect, unprotect, write_private_bytes
 from .timeutil import to_iso
 
 SCOPES = ["https://www.googleapis.com/auth/youtube.force-ssl"]
 
 REFRESH_RETRY_SECONDS = 60  # após falha ao renovar o login, espera antes de tentar de novo pela rede
+OAUTH_LOGIN_TIMEOUT = 300  # tempo máximo (s) aguardando o retorno do navegador no login OAuth
 
 BROADCAST_PARTS = "id,snippet,status,contentDetails"
 STREAM_PARTS = "id,snippet,cdn,status,contentDetails"
@@ -145,13 +146,17 @@ class YouTubeClient:
             raise UserError(tr("Arquivo de credenciais do Google ilegível ou inválido")) from e
         # Mesmo um arquivo colocado à mão na pasta passa pela limpeza (endpoints oficiais).
         flow = InstalledAppFlow.from_client_config(sanitize_client_config(raw), SCOPES)
-        creds = flow.run_local_server(
-            port=0,
-            open_browser=True,
-            prompt="consent",
-            access_type="offline",
-            success_message=tr("Conta conectada ao Stream Scheduler. Pode fechar esta aba."),
-        )
+        try:
+            creds = flow.run_local_server(
+                port=0,
+                open_browser=True,
+                prompt="consent",
+                access_type="offline",
+                timeout_seconds=OAUTH_LOGIN_TIMEOUT,
+                success_message=tr("Conta conectada ao Stream Scheduler. Pode fechar esta aba."),
+            )
+        except TimeoutError as e:
+            raise UserError(tr("Tempo esgotado aguardando o login no navegador. Tente conectar novamente.")) from e
         with self._lock:
             self._creds = creds
             self._service = None
@@ -178,8 +183,7 @@ class YouTubeClient:
         """Grava o token OAuth cifrado (DPAPI no Windows) ou restrito ao dono (0600 no Linux)."""
         self.token_path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.token_path.with_suffix(".tmp")
-        tmp.write_bytes(protect(self._creds.to_json().encode("utf-8")))
-        restrict_file_to_owner(tmp)
+        write_private_bytes(tmp, protect(self._creds.to_json().encode("utf-8")))
         os.replace(tmp, self.token_path)
 
     def _exec(self, make_request):

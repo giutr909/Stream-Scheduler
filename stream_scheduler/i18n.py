@@ -307,4 +307,7 @@ _CATALOG: dict[str, tuple[str, str]] = {
     "Arquivo de credenciais do Google ilegível ou inválido": ("Google credentials file unreadable or invalid",
                                                               "Archivo de credenciales de Google ilegible o no válido"),
     "Conta do YouTube não conectada": ("YouTube account not connected", "Cuenta de YouTube no conectada"),
+    "Tempo esgotado aguardando o login no navegador. Tente conectar novamente.": (
+        "Timed out waiting for sign-in in the browser. Please try connecting again.",
+        "Se agotó el tiempo de espera para iniciar sesión en el navegador. Intente conectar de nuevo."),
 }

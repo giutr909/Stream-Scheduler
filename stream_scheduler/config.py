@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 APP_NAME = "Stream Scheduler"
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.4.1"
 
 FROZEN = getattr(sys, "frozen", False)  # True quando empacotado pelo PyInstaller
 PACKAGED = FROZEN or os.environ.get("STREAM_SCHEDULER_PACKAGED") == "1"

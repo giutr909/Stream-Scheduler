@@ -49,18 +49,41 @@ function toast(msg, err = false) {
   setTimeout(() => el.remove(), err ? 9000 : 4000);
 }
 
-// ---- token secreto da API (entregue pelo app no fragmento #k=… da URL)
+// ---- token secreto da API (entregue pelo app em #k=… ou código descartável #c=… no modo serve)
 // Fica só nesta janela (sessionStorage) e é removido da barra de endereço.
-const API_TOKEN = (() => {
+let _bootstrapCode = "";
+let API_TOKEN = (() => {
   const params = new URLSearchParams(location.hash.slice(1));
   const fromUrl = params.get("k");
-  if (fromUrl) {
-    sessionStorage.setItem("ss-token", fromUrl);
+  const fromCode = params.get("c");
+  if (fromUrl || fromCode) {
+    if (fromUrl) sessionStorage.setItem("ss-token", fromUrl);
+    else _bootstrapCode = fromCode;
     const view = params.get("v");
     history.replaceState(null, "", location.pathname + (view ? `#${view}` : ""));
   }
   return fromUrl || sessionStorage.getItem("ss-token") || "";
 })();
+
+async function ensureApiToken() {
+  if (API_TOKEN || !_bootstrapCode) return;
+  const code = _bootstrapCode;
+  _bootstrapCode = "";
+  const r = await fetch("/api/session/exchange", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+    credentials: "omit",
+    cache: "no-store",
+  });
+  if (r.ok) {
+    const data = await r.json().catch(() => null);
+    if (data?.token) {
+      API_TOKEN = data.token;
+      sessionStorage.setItem("ss-token", API_TOKEN);
+    }
+  }
+}
 
 const enc = encodeURIComponent;
 
@@ -125,6 +148,8 @@ const activeJobFor = (id) => state.jobs.find((j) => j.broadcast_id === id && ACT
 // Só aceita miniaturas servidas pelo YouTube (a URL vai para dentro de um estilo CSS).
 // Miniaturas personalizadas vêm com a versão no fim (…/hqdefault.jpg?v=6b203b90).
 const SAFE_THUMB = /^https:\/\/i[0-9]?\.ytimg\.com\/[A-Za-z0-9_\-./]+(\?v=[A-Za-z0-9]{1,32})?$/;
+const SAFE_AVATAR = /^https:\/\/[A-Za-z0-9.-]+\.(ggpht|googleusercontent)\.com\/[A-Za-z0-9_\-./=]+$/;
+const avatarUrl = (url) => (url && SAFE_AVATAR.test(url) ? url : "");
 const thumbUrl = (b) => {
   const t = b.snippet.thumbnails || {};
   const url = (t.maxres || t.standard || t.high || t.medium || t.default || {}).url;
@@ -195,11 +220,12 @@ async function refreshAuth() {
   const acc = $("#account");
   if (a.authenticated) {
     const ch = a.channel;
-    acc.innerHTML = `${ch?.thumbnail ? `<img src="${esc(ch.thumbnail)}" alt="">` : ""}<span class="ellipsis">${esc(ch?.title ?? t("Conta conectada"))}</span>`;
+    const av = avatarUrl(ch?.thumbnail);
+    acc.innerHTML = `${av ? `<img src="${esc(av)}" alt="">` : ""}<span class="ellipsis">${esc(ch?.title ?? t("Conta conectada"))}</span>`;
     if (["setup", undefined].includes(currentView())) {
       const v = location.hash.slice(1);
       if (v === "new") openEditor(null);
-      else showView(v && $("#view-" + v) ? v : "broadcasts");
+      else showView(v && document.getElementById("view-" + v) ? v : "broadcasts");
     }
     refreshSignal();
   } else {
@@ -389,7 +415,7 @@ async function loadBroadcasts() {
   const el = $("#bc-list");
   if (!state.broadcasts.length) el.innerHTML = `<div class="empty">${t("Carregando…")}</div>`;
   try {
-    const [bcs] = await Promise.all([api("/broadcasts?status=" + state.filter), loadJobs(true)]);
+    const [bcs] = await Promise.all([api("/broadcasts?status=" + enc(state.filter)), loadJobs(true)]);
     state.broadcasts = bcs;
     renderBroadcasts();
   } catch (e) {
@@ -1430,6 +1456,7 @@ document.addEventListener("click", (e) => {
 // Início
 // =====================================================================
 (async () => {
+  await ensureApiToken().catch(() => {});
   const info = await api("/app").catch(() => ({}));
   i18nReady(info.language);
   fillIcons();

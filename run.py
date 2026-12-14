@@ -64,16 +64,21 @@ def main() -> None:
 
     import uvicorn
 
-    from stream_scheduler.security import API_TOKEN
+    from stream_scheduler.security import API_TOKEN, issue_bootstrap_code
     from stream_scheduler.web import app
 
     if args.host not in ("127.0.0.1", "localhost", "::1"):
         raise SystemExit("Por segurança o servidor só escuta nesta máquina (127.0.0.1).")
-    # O token secreto vai no fragmento (#) da URL: só quem abrir este link acessa a API.
-    url = f"http://127.0.0.1:{args.port}/#k={API_TOKEN}"
+    browser_host = "[::1]" if args.host == "::1" else args.host
     if not args.no_browser:
+        # Código descartável de uso único no fragmento (#c=): o token real não vai nos argumentos do navegador.
+        code = issue_bootstrap_code()
+        url = f"http://{browser_host}:{args.port}/#c={code}"
         threading.Timer(1.5, webbrowser.open, args=(url,)).start()
-    print(f"Stream Scheduler em {url}\n(link pessoal desta execução; Ctrl+C para sair)")
+        print(f"Stream Scheduler em http://{browser_host}:{args.port}/\n(abrindo no navegador; Ctrl+C para sair)")
+    else:
+        url = f"http://{browser_host}:{args.port}/#k={API_TOKEN}"
+        print(f"Stream Scheduler em {url}\n(link pessoal desta execução; Ctrl+C para sair)")
     uvicorn.run(app, host=args.host, port=args.port, workers=1, log_level="warning",
                 server_header=False, date_header=False)
 

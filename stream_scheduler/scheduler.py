@@ -313,7 +313,7 @@ class Scheduler:
                     self._fail(job, tr("Não foi possível iniciar: {error}", error=msg))
             except Exception as e:  # noqa: BLE001
                 log.exception("Erro processando job %s", job["id"])
-                self._note(job, job["state"], tr("Erro inesperado: {error}", error=e), "error")
+                self._note(job, job["state"], tr("Erro inesperado: {error}", error=type(e).__name__), "error")
 
     def _process(self, job: dict, now) -> None:
         if job["state"] == "pending":

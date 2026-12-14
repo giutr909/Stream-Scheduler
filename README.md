@@ -256,10 +256,15 @@ no app ou cópia dos seus dados em outro lugar. Abaixo, o que isso significa na 
 
 ### O login guardado no computador
 
-- **Windows:** a autorização é gravada **cifrada** com a proteção do próprio Windows (DPAPI),
-  ligada ao seu usuário do Windows. Copiado para outro computador ou aberto por outro usuário, o
-  arquivo não serve para nada. Um arquivo de login sem cifra é recusado.
-- **Linux:** o arquivo fica numa pasta que só o seu usuário consegue ler (permissões `0700`/`0600`).
+- **Windows:** a autorização é gravada **cifrada** com a proteção do próprio Windows (DPAPI) ligada
+  ao seu usuário e ao app. Copiado para outro computador ou aberto por outro usuário, o arquivo não
+  serve para nada; um arquivo de login sem cifra é recusado. Quando a pasta de dados fica fora de
+  `%LOCALAPPDATA%` (código-fonte ou `STREAM_SCHEDULER_DATA`), o app restringe as permissões ao seu
+  usuário antes de iniciar e recusa abrir em modo inseguro se o disco não permitir.
+- **Linux:** a pasta de dados usa permissão `0700` e os arquivos sensíveis (`token.bin`,
+  `client_secret.json`, `instance.json`, banco e log) são criados diretamente com permissão `0600`.
+- **Login OAuth com prazo:** se o navegador for fechado sem concluir o login no Google, o servidor
+  local de retorno fecha automaticamente após 5 minutos.
 - **Desconectar** revoga a autorização no Google e apaga o login, os agendamentos, as rotinas e o
   log do computador.
 
@@ -278,10 +283,14 @@ nada além da própria janela consiga usá-lo:
 - Escuta só no próprio computador (`127.0.0.1`), nunca na rede ou na internet.
 - A cada abertura, o app cria uma **senha aleatória nova**, que só a janela conhece. Sem ela, o
   servidor não responde. Um site malicioso aberto no navegador não consegue criar transmissões nem
-  ler os seus dados.
-- Endereços falsos que apontam para o seu computador (ataque de *DNS rebinding*) são recusados.
-- A janela só carrega código do próprio app e bloqueia scripts externos. A fonte e os ícones vêm
-  dentro do app, sem chamadas a servidores de terceiros.
+  ler os seus dados. No modo navegador (`run.py serve`), o navegador recebe um **código descartável
+  de uso único** trocado na hora pelo token, sem deixar o token permanente na linha de comando ou no
+  histórico.
+- Endereços falsos que apontam para o seu computador (ataque de *DNS rebinding*) e cabeçalhos
+  duplicados são recusados; a comunicação interna entre instâncias ignora proxies do sistema.
+- A janela só carrega código do próprio app, valida endereços de miniaturas/avatares contra domínios
+  oficiais do YouTube/Google e bloqueia scripts externos. A fonte e os ícones vêm dentro do app, sem
+  chamadas a servidores de terceiros.
 
 ### O que você envia ao YouTube
 
@@ -294,7 +303,8 @@ nada além da própria janela consiga usá-lo:
 ### Seus dados e a sua privacidade
 
 - **Sem telemetria, sem anúncios, sem rastreamento.** O app fala só com o Google (login e API do
-  YouTube) e com servidores de hora, sempre por **HTTPS com certificado verificado**.
+  YouTube) e com servidores de hora, sempre por **HTTPS com certificado verificado** (o relógio
+  oficial usa HTTPS como âncora e nunca rebaixa um horário autenticado para NTP sem HTTPS).
 - Agendamentos encerrados, histórico das rotinas e log são **apagados sozinhos depois de 30 dias**.
 - A cota da API é protegida: limite de transmissões criadas por minuto, espera crescente após
   falhas e pausa automática quando a cota acaba. Um erro não fica repetindo chamadas.
@@ -305,11 +315,14 @@ nada além da própria janela consiga usá-lo:
 ### Como o app é gerado
 
 - O código é aberto e pode ser conferido neste repositório.
-- Cada build verifica as bibliotecas usadas contra a base de vulnerabilidades conhecidas
-  (`pip-audit`) e é **interrompido** se encontrar alguma.
-- O instalador do Windows ainda não tem assinatura digital. Baixe só da página de
+- Cada build (Windows e Linux `.deb`) verifica as bibliotecas usadas contra a base de
+  vulnerabilidades conhecidas (`pip-audit`) e é **interrompido** se encontrar alguma; no `.deb`, a
+  extração de pacotes também valida contra *Zip Slip*.
+- O instalador do Windows nunca abre o app nem links externos com privilégios de Administrador. Ele
+  ainda não tem assinatura digital: baixe só da página de
   [Releases](https://github.com/giutr909/Stream-Scheduler/releases/latest) e confira o SHA-256
-  publicado lá. No PowerShell: `Get-FileHash .\StreamScheduler-Setup-<versão>.exe`.
+  publicado lá (tanto do `.exe` quanto do `.deb`). No PowerShell:
+  `Get-FileHash .\StreamScheduler-Setup-<versão>.exe`.
 
 ### O que o app não consegue proteger
 

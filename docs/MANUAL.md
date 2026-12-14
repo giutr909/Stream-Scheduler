@@ -1,6 +1,6 @@
 # Manual do Stream Scheduler
 
-Versão 1.4.0 · atualizado em 14/12/2026
+Versão 1.4.1 · atualizado em 14/12/2026
 
 ## Sumário
 
@@ -47,7 +47,7 @@ O Stream Scheduler é um app para Windows que agenda, inicia e encerra transmiss
 
 **Para instalar:**
 
-1. Dê dois cliques em `StreamScheduler-Setup-1.4.0.exe`. Não é preciso ser administrador.
+1. Dê dois cliques em `StreamScheduler-Setup-1.4.1.exe`. Não é preciso ser administrador.
 2. Se aparecer a tela azul "O Windows protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso aparece porque o instalador não tem assinatura digital.
 3. Escolha o idioma da instalação: português (Brasil), inglês ou espanhol. Ele também será o idioma do app (dá para trocar depois em **Configurações → Idioma**).
 4. Aceite a licença (GNU GPL v3) e leia os **Termos de Uso**. Eles explicam que você é o responsável pelos dados que trata com o app (LGPD) e que os dados enviados ao YouTube ficam sob a responsabilidade do Google.

@@ -14,9 +14,12 @@ import ctypes
 import hmac
 import logging
 import os
+import re
 import secrets
 import subprocess
 import sys
+import threading
+import time
 from pathlib import Path
 
 log = logging.getLogger(__name__)
@@ -28,6 +31,36 @@ _API_TOKEN_BYTES = API_TOKEN.encode("ascii")
 TOKEN_HEADER = b"x-stream-scheduler-token"
 MAX_BODY_BYTES = 30 * 1024 * 1024
 ALLOWED_HOSTS = {"127.0.0.1", "localhost", "[::1]"}
+_HOST_RE = re.compile(r"^(\[::1\]|127\.0\.0\.1|localhost)(?::(\d{1,5}))?$")
+_EXCHANGE_PATH = "/api/session/exchange"
+
+_bootstrap_lock = threading.Lock()
+_bootstrap_code: str | None = None
+_bootstrap_expires: float = 0.0
+
+
+def issue_bootstrap_code(ttl_seconds: float = 120.0) -> str:
+    """Gera um código descartável de uso único para trocar pelo API_TOKEN no modo `serve`."""
+    global _bootstrap_code, _bootstrap_expires
+    code = secrets.token_urlsafe(24)
+    with _bootstrap_lock:
+        _bootstrap_code = code
+        _bootstrap_expires = time.monotonic() + ttl_seconds
+    return code
+
+
+def consume_bootstrap_code(code: str) -> str | None:
+    """Troca o código descartável pelo API_TOKEN (uma única vez e dentro do prazo)."""
+    global _bootstrap_code, _bootstrap_expires
+    with _bootstrap_lock:
+        expected = _bootstrap_code
+        if not expected or time.monotonic() > _bootstrap_expires:
+            _bootstrap_code = None
+            return None
+        if not hmac.compare_digest(code, expected):
+            return None
+        _bootstrap_code = None
+        return API_TOKEN
 
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
@@ -50,9 +83,13 @@ class _BodyTooLarge(Exception):
 
 
 def _hostname(host: str) -> str:
-    if host.startswith("["):
-        return host.split("]")[0] + "]"
-    return host.rsplit(":", 1)[0]
+    m = _HOST_RE.match(host.strip())
+    if not m:
+        return ""
+    port = m.group(2)
+    if port is not None and not (1 <= int(port) <= 65535):
+        return ""
+    return m.group(1)
 
 
 class SecurityMiddleware:
@@ -66,13 +103,18 @@ class SecurityMiddleware:
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
 
-        headers = dict(scope.get("headers", []))
+        headers: dict[bytes, bytes] = {}
+        for k, v in scope.get("headers", []):
+            lk = k.lower()
+            if lk in (b"host", b"content-length") and lk in headers:
+                return await _reject(send, 400, "Cabeçalho duplicado")
+            headers[lk] = v
         path = scope.get("path", "")
 
         if _hostname(headers.get(b"host", b"").decode("latin-1").lower()) not in ALLOWED_HOSTS:
             return await _reject(send, 403, "Host não permitido")
 
-        if path.startswith("/api/"):
+        if path.startswith("/api/") and not (path == _EXCHANGE_PATH and scope.get("method") == "POST"):
             if not hmac.compare_digest(headers.get(TOKEN_HEADER, b""), _API_TOKEN_BYTES):
                 return await _reject(send, 401, "Acesso não autorizado")
 
@@ -197,6 +239,27 @@ def restrict_file_to_owner(path: Path) -> None:
             log.warning("Não foi possível restringir as permissões de %s: %s", path, e)
 
 
+def write_private_bytes(path: Path, data: bytes) -> None:
+    """Grava um arquivo sensível já com permissão 0600 no POSIX (sem janela com umask padrão)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if sys.platform != "win32":
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        try:
+            f = os.fdopen(fd, "wb")
+        except Exception:
+            os.close(fd)
+            raise
+        with f:
+            f.write(data)
+        restrict_file_to_owner(path)
+    else:
+        path.write_bytes(data)
+
+
+def write_private_text(path: Path, text: str) -> None:
+    write_private_bytes(path, text.encode("utf-8"))
+
+
 def restrict_to_owner(path: Path) -> None:
     """Deixa a pasta (e o que for criado nela) acessível só ao usuário atual, SYSTEM e administradores.
 
@@ -211,16 +274,23 @@ def restrict_to_owner(path: Path) -> None:
     if local and Path(path).resolve().is_relative_to(Path(local).resolve()):
         return  # %LOCALAPPDATA% já é exclusiva do usuário
     flags = subprocess.CREATE_NO_WINDOW
+    sys32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+    whoami = str(sys32 / "whoami.exe")
+    icacls = str(sys32 / "icacls.exe")
     try:
-        out = subprocess.run(["whoami", "/user", "/fo", "csv", "/nh"], capture_output=True, text=True,
+        out = subprocess.run([whoami, "/user", "/fo", "csv", "/nh"], capture_output=True, text=True,
                              check=True, creationflags=flags, timeout=15).stdout
         sid = out.strip().split(",")[-1].strip('"')
         if not sid.startswith("S-1-"):
             raise ValueError(f"SID inesperado: {sid!r}")
         subprocess.run(
-            ["icacls", str(path), "/inheritance:r",
+            [icacls, str(path), "/inheritance:r",
              "/grant:r", f"*{sid}:(OI)(CI)F", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F",
              "/T", "/C", "/Q"],
             capture_output=True, check=True, creationflags=flags, timeout=60)
     except Exception as e:  # noqa: BLE001
-        log.warning("Não foi possível restringir as permissões de %s: %s", path, e)
+        log.error("Não foi possível restringir as permissões de %s: %s", path, e)
+        raise RuntimeError(
+            f"Não foi possível restringir as permissões da pasta de dados ({path}). "
+            "Use uma pasta em disco NTFS pertencente ao seu usuário."
+        ) from e

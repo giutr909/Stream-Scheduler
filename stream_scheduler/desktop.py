@@ -30,20 +30,21 @@ def _setup_logging() -> None:
         sys.stdout = open(os.devnull, "w", encoding="utf-8")
     if sys.stderr is None:
         sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    root = logging.getLogger()
+    root.setLevel(logging.INFO)
+    if not config.PACKAGED:
+        root.addHandler(logging.StreamHandler())
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    from .security import restrict_to_owner
+    from .security import restrict_file_to_owner, restrict_to_owner
 
     restrict_to_owner(config.DATA_DIR)  # antes de gravar log, token, banco ou instance.json
     handler = RotatingFileHandler(config.LOG_PATH, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
+    restrict_file_to_owner(config.LOG_PATH)
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
-    root = logging.getLogger()
-    root.setLevel(logging.INFO)
     root.addHandler(handler)
     # Bibliotecas do Google registram cada URL chamada em INFO: só avisos e erros vão para o log.
     for noisy in ("googleapiclient", "google_auth_oauthlib", "urllib3"):
         logging.getLogger(noisy).setLevel(logging.WARNING)
-    if not config.PACKAGED:
-        root.addHandler(logging.StreamHandler())
 
 
 def _acquire_single_instance() -> bool:
@@ -70,7 +71,8 @@ def _show_existing_instance() -> None:
         info = json.loads(config.INSTANCE_PATH.read_text(encoding="utf-8"))
         req = urllib.request.Request(f"http://127.0.0.1:{int(info['port'])}/api/app/show", method="POST",
                                      headers={"X-Stream-Scheduler-Token": info["token"]})
-        urllib.request.urlopen(req, timeout=3).close()
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        opener.open(req, timeout=3).close()
     except Exception:  # noqa: BLE001
         pass
 
@@ -147,7 +149,12 @@ def _window_geometry(webview) -> tuple[int, int, tuple[int, int]]:
 
 
 def main(start_minimized: bool = False) -> None:
-    _setup_logging()
+    try:
+        _setup_logging()
+    except Exception as e:  # noqa: BLE001
+        _error_box(tr("Não foi possível iniciar o {app}:\n{error}\n\nLog: {log}", app=config.APP_NAME, error=e,
+                      log=config.LOG_PATH))
+        return
 
     if not _acquire_single_instance():
         _show_existing_instance()
@@ -162,12 +169,10 @@ def main(start_minimized: bool = False) -> None:
                       log=config.LOG_PATH))
         return
 
-    from .security import API_TOKEN, restrict_file_to_owner
+    from .security import API_TOKEN, write_private_text
 
     # instance.json fica na pasta de dados, restrita ao usuário em _setup_logging: só ele lê o token.
-    config.INSTANCE_PATH.write_text(json.dumps({"port": port, "pid": os.getpid(), "token": API_TOKEN}),
-                                    encoding="utf-8")
-    restrict_file_to_owner(config.INSTANCE_PATH)
+    write_private_text(config.INSTANCE_PATH, json.dumps({"port": port, "pid": os.getpid(), "token": API_TOKEN}))
     log.info("Servidor em http://127.0.0.1:%s/", port)
     # O token vai no fragmento (#): fica só na janela, nunca é enviado em requisições nem registrado.
     url = f"http://127.0.0.1:{port}/#k={API_TOKEN}"

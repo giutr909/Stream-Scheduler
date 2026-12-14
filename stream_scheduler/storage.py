@@ -6,6 +6,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from .i18n import tr
+from .security import restrict_file_to_owner
 from .timeutil import to_iso, utcnow
 
 ACTIVE_STATES = ("pending", "starting", "live")
@@ -134,6 +135,7 @@ class Store:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(str(path), check_same_thread=False)
+        restrict_file_to_owner(path)
         self._conn.row_factory = sqlite3.Row
         self._lock = threading.Lock()
         with self._lock:
