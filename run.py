@@ -53,7 +53,7 @@ def main() -> None:
                 from stream_scheduler.storage import Store
 
                 Store(config.DB_PATH).clear_all()
-            print("Token removido e revogado no Google; agendamentos e log locais apagados.")
+            print("Token removido e revogado no Google; agendamentos, rotinas e log locais apagados.")
             return
         if not yt.has_client_secret():
             raise SystemExit(f"Coloque o arquivo OAuth do Google Cloud em: {config.CLIENT_SECRET_PATH}")
