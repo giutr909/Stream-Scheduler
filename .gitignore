@@ -1,0 +1,45 @@
+# --- Credenciais, tokens e dados locais: nunca versionar
+data/
+client_secret*.json
+token.json
+token.bin
+*.db
+*.log
+instance.json
+.env
+.env.*
+*.pem
+*.key
+
+# --- Python / ambiente
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# --- Saída do build
+dist/
+build/work/
+
+# --- Testes e rascunhos locais (não fazem parte do build)
+tests/
+scratch/
+*.tmp
+
+# --- Configurações de ferramentas e assistentes de IA
+.claude/
+CLAUDE.md
+.cursor/
+.cursorrules
+.aider*
+.copilot/
+.github/copilot-instructions.md
+AGENTS.md
+.continue/
+.codeium/
+
+# --- Editores / sistema
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

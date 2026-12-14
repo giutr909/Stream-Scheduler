@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Manual do usuário
+    url: https://github.com/giutr909/Stream-Scheduler/blob/main/docs/MANUAL.md
+    about: Passo a passo de instalação, configuração e solução de problemas.
+  - name: Reportar vulnerabilidade (privado)
+    url: https://github.com/giutr909/Stream-Scheduler/security/advisories/new
+    about: Não abra issue pública para falhas de segurança.

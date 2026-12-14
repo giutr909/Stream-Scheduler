@@ -1,2 +1,197 @@
+<div align="center">
+
+<img src="stream_scheduler/static/icon.png" alt="" width="96">
+
 # Stream Scheduler
 
+**Agende transmissões ao vivo do YouTube e deixe o app colocá-las no ar no horário certo.**
+
+[![Licença: GPL v3](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue.svg)](LICENSE)
+![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%20%7C%2011-0078D6)
+![Python](https://img.shields.io/badge/python-3.11%2B-3776AB)
+[![Release](https://img.shields.io/github/v/release/giutr909/Stream-Scheduler?label=vers%C3%A3o)](https://github.com/giutr909/Stream-Scheduler/releases/latest)
+
+[Baixar](https://github.com/giutr909/Stream-Scheduler/releases/latest) ·
+[Manual do usuário](docs/MANUAL.md) ·
+[Novidades](CHANGELOG.md) ·
+[Reportar problema](https://github.com/giutr909/Stream-Scheduler/issues/new/choose)
+
+</div>
+
+---
+
+O Stream Scheduler é um app para Windows que usa a **YouTube Data API v3** para criar, editar,
+iniciar e encerrar transmissões ao vivo no horário programado.
+
+**Ele não é encoder nem transmissor.** O vídeo continua saindo do seu encoder (OBS, vMix,
+hardware…); o app só cuida da agenda e das transições da transmissão no YouTube.
+
+> O Stream Scheduler é um projeto independente. Não é afiliado, patrocinado nem endossado pelo
+> YouTube ou pelo Google.
+
+## Sumário
+
+- [Recursos](#recursos)
+- [Instalação](#instalação)
+- [Como o início automático funciona](#como-o-início-automático-funciona)
+- [Limites](#limites)
+- [Privacidade e segurança](#privacidade-e-segurança)
+- [Desenvolvimento](#desenvolvimento)
+- [Estrutura do projeto](#estrutura-do-projeto)
+- [Contribuindo](#contribuindo)
+- [Licença](#licença)
+
+## Recursos
+
+- **App desktop** com janela própria e ícone na bandeja. Fechar a janela mantém o agendador
+  rodando; para sair, use **Sair** no menu do ícone da bandeja.
+- **Interface responsiva**: a janela se ajusta à tela ao abrir (inclusive notebooks com escala de
+  125–150 %) e o layout se reorganiza quando ela é redimensionada.
+- **Instalador** (`StreamScheduler-Setup-x.y.z.exe`) com atalhos e a opção "Iniciar com o Windows".
+  Não precisa de administrador.
+- **Agendar digitando data e hora** (com atalhos de horário e duração) **ou pelo calendário**:
+  calendário mensal com todas as transmissões e mini calendário no formulário.
+- **Sinal do encoder ON/OFF** em tempo real (a cada 20 s): no topo, em cada transmissão e em cada
+  chave, com a saúde do sinal.
+- **Chaves de transmissão**: detectar, criar (RTMP/HLS/DASH), apagar e escolher. Mostra o servidor
+  e a chave com botão de copiar, e quais transmissões usam cada chave.
+- **Editar a transmissão**: título, descrição, horários, privacidade, latência, DVR, conteúdo
+  para crianças, auto-start/auto-stop do YouTube e troca de chave.
+- **Miniatura**: arraste ou escolha uma imagem. Imagens grandes viram JPG 1280×720 com menos de 2 MB.
+- **Início automático** no horário: espera o sinal do encoder e coloca no ar (passando por
+  "testing" quando preciso). **Encerramento automático** opcional no término.
+- **Hora oficial pela internet**: NTP.br (Hora Legal Brasileira), com Google, pool.ntp.org e HTTPS
+  como alternativas. Todo agendamento usa essa hora, não o relógio do PC.
+- Log de eventos e histórico de agendamentos.
+
+## Instalação
+
+**Requisitos:** Windows 10 ou 11 (64 bits), com o [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
+(já vem no Windows 11), e um canal do YouTube com transmissão ao vivo habilitada (a primeira
+ativação pode levar 24 h).
+
+1. Baixe `StreamScheduler-Setup-<versão>.exe` em [Releases](https://github.com/giutr909/Stream-Scheduler/releases/latest)
+   e execute.
+2. Na primeira abertura o app mostra o passo a passo para criar a credencial gratuita no Google Cloud:
+   1. Em <https://console.cloud.google.com>, crie um projeto.
+   2. Em **APIs e serviços → Biblioteca**, ative a **YouTube Data API v3**.
+   3. Em **Tela de consentimento OAuth**, escolha **Externo** e adicione seu e-mail em **Usuários de teste**.
+   4. Em **Credenciais → Criar credenciais → ID do cliente OAuth**, escolha **App para computador**.
+   5. Baixe o JSON e **arraste-o para a janela do app**.
+3. Clique em **Conectar conta do YouTube** e autorize no navegador.
+
+Miniaturas personalizadas exigem canal verificado (<https://www.youtube.com/verify>).
+O passo a passo completo, com cada tela, está no [manual](docs/MANUAL.md).
+
+> **Windows SmartScreen:** o instalador ainda não é assinado digitalmente, então o Windows pode
+> mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
+> Confira o SHA-256 publicado na página da release antes de executar.
+
+## Como o início automático funciona
+
+1. No horário de início, o agendamento passa para **Iniciando**.
+2. O app confere se a chave vinculada está recebendo sinal. **Ligue o encoder antes do horário**:
+   o YouTube só aceita ir ao ar com o sinal chegando.
+3. Com sinal, faz a transição `ready → live`, ou `ready → testing → live` quando a transmissão tem
+   "monitor stream" (as criadas pelo YouTube Studio têm).
+4. Se o sinal não chegar dentro do tempo de espera (padrão 15 min), o agendamento é marcado como **Falhou**.
+5. Com "Encerrar no término" marcado, faz a transição `live → complete` no horário de término.
+
+**O app precisa estar aberto (pode ser só na bandeja)** para executar os agendamentos.
+Por isso a opção "Iniciar com o Windows" vem recomendada.
+
+## Limites
+
+- **Cota da API**: 10.000 unidades/dia por projeto do Google Cloud. Uma consulta de lista custa 1
+  unidade; criar, editar, vincular, transicionar, excluir ou enviar miniatura custa 50. O monitor de
+  sinal gasta 1 unidade a cada 20 s, só com a janela visível.
+- **Login em modo de teste**: enquanto o app OAuth estiver em "Teste" no Google Cloud, o login
+  expira em 7 dias. Publique o app na tela de consentimento para evitar isso.
+- O servidor interno escuta só em `127.0.0.1`.
+
+## Privacidade e segurança
+
+- **Sem telemetria.** Nada é enviado ao desenvolvedor. O app fala só com o Google (login e API do
+  YouTube) e com servidores de hora. Veja a [Política de Privacidade](PRIVACY.md).
+- **Você usa a sua própria credencial** do Google Cloud. Nenhuma chave de API ou segredo OAuth vem
+  embutido no app ou no repositório.
+- O login fica cifrado com DPAPI do Windows; **Desconectar** também revoga o acesso no Google.
+- Ao conectar sua conta você concorda com os [Termos de Serviço do YouTube](https://www.youtube.com/t/terms);
+  o acesso aos dados segue a [Política de Privacidade do Google](https://policies.google.com/privacy).
+
+Detalhes técnicos de segurança e como reportar uma vulnerabilidade: [SECURITY.md](SECURITY.md).
+
+## Desenvolvimento
+
+Requer Python 3.11+ no Windows.
+
+```powershell
+git clone https://github.com/giutr909/Stream-Scheduler.git
+cd Stream-Scheduler
+git config core.hooksPath .githooks
+python -m venv .venv
+.\.venv\Scripts\pip install -r requirements.txt
+.\.venv\Scripts\python run.py              # app desktop (janela + bandeja)
+.\.venv\Scripts\python run.py serve        # modo navegador em http://127.0.0.1:8765
+.\.venv\Scripts\python run.py --minimized  # inicia só na bandeja
+```
+
+Rodando pelo código-fonte, os dados ficam em `data/` (fora do git). A variável
+`STREAM_SCHEDULER_DATA` aponta outra pasta, útil para testar sem mexer na sua configuração.
+
+### Gerar o executável e o instalador
+
+Requer o Inno Setup 6 (`winget install JRSoftware.InnoSetup`).
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build\build.ps1
+```
+
+O script instala as dependências, roda o `pip-audit` (o build para se houver vulnerabilidade
+conhecida), empacota com o PyInstaller, junta `LICENSE`, `PRIVACY.md` e `THIRD-PARTY-NOTICES.txt`
+e gera o instalador. Saída: `dist\StreamScheduler\StreamScheduler.exe` e
+`dist\StreamScheduler-Setup-<versão>.exe`. A versão vem de `APP_VERSION` em
+`stream_scheduler/config.py`. O passo a passo de uma release está em [docs/RELEASING.md](docs/RELEASING.md).
+
+## Estrutura do projeto
+
+```
+run.py                         ponto de entrada (desktop / serve / auth / logout)
+stream_scheduler/
+  desktop.py                   janela nativa (pywebview), bandeja (pystray), instância única
+  web.py                       API REST local (FastAPI)
+  scheduler.py                 loop que inicia/encerra transmissões no horário
+  youtube_client.py            YouTube Data API v3 + OAuth
+  security.py                  token da API local, DPAPI, cabeçalhos, permissões da pasta
+  timeutil.py                  hora oficial (NTP / HTTPS) e datas
+  imaging.py                   conversão das miniaturas
+  storage.py                   SQLite: agendamentos e log
+  static/                      interface (index.html, app.js, app.css)
+build/
+  build.ps1                    gera o .exe e o instalador
+  StreamScheduler.spec         configuração do PyInstaller
+  installer.iss                script do Inno Setup
+  collect_licenses.py          gera THIRD-PARTY-NOTICES.txt
+  make_icon.py                 gera o ícone
+docs/
+  MANUAL.md                    manual do usuário
+  RELEASING.md                 checklist de release
+.github/                       modelos de issue e pull request
+```
+
+## Contribuindo
+
+Contribuições são bem-vindas! Leia o [CONTRIBUTING.md](CONTRIBUTING.md) antes de abrir um pull
+request. Para dúvidas e bugs, use as [issues](https://github.com/giutr909/Stream-Scheduler/issues).
+
+## Licença
+
+Copyright © 2026 os autores do Stream Scheduler.
+
+Este programa é software livre: você pode redistribuí-lo e/ou modificá-lo sob os termos da
+**GNU General Public License versão 3**, publicada pela Free Software Foundation. Ele é distribuído
+na esperança de ser útil, mas **sem nenhuma garantia**. Veja o arquivo [LICENSE](LICENSE).
+
+As dependências mantêm as suas próprias licenças (MIT, BSD, Apache-2.0, LGPL-3.0, MPL-2.0 e outras,
+todas compatíveis com a GPL v3); o instalador inclui os textos em `THIRD-PARTY-NOTICES.txt`.
+YouTube é marca registrada do Google LLC.

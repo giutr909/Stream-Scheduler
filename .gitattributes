@@ -1,2 +1,17 @@
-# Auto detect text files and perform LF normalization
+# Normaliza finais de linha
 * text=auto
+
+# Scripts de shell (hooks) precisam de LF, senão o "#!/bin/sh" quebra no Windows
+.githooks/* text eol=lf
+*.sh        text eol=lf
+
+# Arquivos do Windows ficam em CRLF
+*.ps1 text eol=crlf
+*.iss text eol=crlf
+*.bat text eol=crlf
+
+# Binários
+*.png binary
+*.ico binary
+*.jpg binary
+*.db  binary

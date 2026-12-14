@@ -1,0 +1,11 @@
+#!/bin/sh
+# Recusa commits que coloquem uma IA como coautora ou contribuidora do projeto.
+# Ativado com: git config core.hooksPath .githooks
+
+if grep -Eiq '^(co-authored-by|signed-off-by|authored-by|assisted-by):.*(claude|anthropic|openai|chatgpt|gpt-?[0-9]|copilot|gemini|bard|codeium|cursor|tabnine|aider|devin|noreply@(anthropic|openai|github)\.com|[^a-z]ai[^a-z])' "$1" \
+  || grep -Eiq '(generated|written|created) (with|by) .*(claude|chatgpt|copilot|gemini|ai assistant)' "$1"; then
+  echo "Commit recusado: a mensagem atribui autoria/coautoria a uma IA." >&2
+  echo "Remova as linhas Co-authored-by / 'Generated with' e tente de novo." >&2
+  exit 1
+fi
+exit 0

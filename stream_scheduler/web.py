@@ -1,0 +1,618 @@
+"""API HTTP local + interface.
+
+Só escuta em 127.0.0.1. Toda rota /api/ exige o token secreto da execução
+(ver security.py); o token é entregue apenas à janela do app.
+"""
+
+import asyncio
+import json
+import logging
+import os
+import shlex
+import sys
+import threading
+from contextlib import asynccontextmanager
+from datetime import datetime, timedelta
+from pathlib import Path as FsPath
+from typing import Annotated, Callable, Literal
+
+from fastapi import FastAPI, File, HTTPException, Path, Query, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from googleapiclient.errors import HttpError
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from . import config
+from .errors import UserError
+from .imaging import prepare_thumbnail
+from .scheduler import Scheduler
+from .security import SecurityMiddleware, restrict_file_to_owner
+from .storage import Store
+from .timeutil import clock, parse_iso, to_iso, to_utc, utcnow
+from .youtube_client import NotAuthenticated, YouTubeClient, api_error, sanitize_client_config
+
+log = logging.getLogger(__name__)
+
+yt = YouTubeClient(config.CLIENT_SECRET_PATH, config.TOKEN_PATH, config.LEGACY_TOKEN_PATH)
+store = Store(config.DB_PATH)
+scheduler = Scheduler(yt, store, interval=config.TICK_SECONDS)
+
+# Callback registrado pelo app desktop para trazer a janela à frente.
+show_window_callback: Callable[[], None] | None = None
+
+# IDs do YouTube: letras, números, _ e - (bloqueia qualquer outra coisa na URL).
+YtId = Annotated[str, Path(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+
+MAX_THUMB_UPLOAD = 25 * 1024 * 1024
+MAX_SECRET_UPLOAD = 64 * 1024
+
+
+def _log_clock() -> None:
+    st = clock.status()
+    if st["synced"]:
+        level = "warning" if abs(st["offset_seconds"]) > 2 else "info"
+        store.log(None, level, f"Hora oficial obtida via {st['source']}: relógio do PC com desvio de "
+                               f"{st['offset_seconds']:+.3f} s (corrigido automaticamente)")
+    else:
+        store.log(None, "error", "Não foi possível obter a hora oficial pela internet; "
+                                 "usando o relógio do PC até a próxima tentativa")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    await asyncio.to_thread(clock.start)  # sincroniza antes de agendar qualquer coisa
+    _log_clock()
+    scheduler.start()
+    store.log(None, "info", "Agendador iniciado")
+    yield
+    scheduler.stop()
+    clock.stop()
+
+
+# Sem documentação interativa (/docs, /openapi.json): não há por que expor o mapa da API.
+app = FastAPI(title=config.APP_NAME, lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(SecurityMiddleware)
+app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
+
+
+@app.exception_handler(NotAuthenticated)
+async def _not_auth(_req: Request, exc: NotAuthenticated):
+    # 409 (e não 401): 401 fica reservado para token da API inválido.
+    return JSONResponse(status_code=409, content={"detail": str(exc), "reason": "youtube_not_connected"})
+
+
+@app.exception_handler(HttpError)
+async def _http_error(_req: Request, exc: HttpError):
+    reason, msg = api_error(exc)
+    return JSONResponse(status_code=502, content={"detail": f"YouTube: {msg}", "reason": reason})
+
+
+@app.exception_handler(UserError)
+async def _user_error(_req: Request, exc: UserError):
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
+
+
+@app.exception_handler(Exception)
+async def _unexpected(_req: Request, exc: Exception):
+    log.exception("Erro inesperado na API", exc_info=exc)
+    return JSONResponse(status_code=500, content={"detail": "Erro interno. Detalhes no arquivo de log."})
+
+
+# ------------------------------------------------------------------ models
+Privacy = Literal["private", "unlisted", "public"]
+Latency = Literal["normal", "low", "ultraLow"]
+
+
+class StrictModel(BaseModel):
+    # Campos não previstos são recusados (bloqueia adulteração de campos).
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+StreamRef = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+
+
+class BroadcastIn(StrictModel):
+    title: str = Field(min_length=1, max_length=100)
+    description: str = Field("", max_length=5000)
+    scheduled_start: datetime
+    scheduled_end: datetime | None = None
+    privacy: Privacy = "private"
+    stream_id: StreamRef | None = None
+    create_stream: bool = False
+    latency: Latency = "normal"
+    made_for_kids: bool = False
+    enable_dvr: bool = True
+    yt_auto_start: bool = False
+    yt_auto_stop: bool = False
+    schedule_start: bool = True
+    schedule_stop: bool = False
+    wait_minutes: int = Field(15, ge=1, le=240)
+
+    @model_validator(mode="after")
+    def _check(self):
+        if self.scheduled_end and to_utc(self.scheduled_end) <= to_utc(self.scheduled_start):
+            raise ValueError("O término deve ser depois do início")
+        if self.schedule_stop and not self.scheduled_end:
+            raise ValueError("Encerramento automático exige horário de término")
+        return self
+
+
+class BroadcastUpdate(StrictModel):
+    title: str | None = Field(None, min_length=1, max_length=100)
+    description: str | None = Field(None, max_length=5000)
+    scheduled_start: datetime | None = None
+    scheduled_end: datetime | None = None
+    clear_end: bool = False
+    privacy: Privacy | None = None
+    made_for_kids: bool | None = None
+    latency: Latency | None = None
+    enable_dvr: bool | None = None
+    yt_auto_start: bool | None = None
+    yt_auto_stop: bool | None = None
+    # Chave: None = não mexer; "" = desvincular; id = vincular; create_stream = criar nova
+    stream_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{0,64}$")] | None = None
+    create_stream: bool = False
+    # Agendador: None = não mexer
+    schedule_start: bool | None = None
+    schedule_stop: bool = False
+    wait_minutes: int = Field(15, ge=1, le=240)
+
+
+class StreamIn(StrictModel):
+    title: str = Field(min_length=1, max_length=128)
+    ingestion_type: Literal["rtmp", "hls", "dash"] = "rtmp"
+
+
+class JobIn(StrictModel):
+    broadcast_id: StreamRef
+    start_at: datetime | None = None  # padrão: horário agendado da transmissão
+    end_at: datetime | None = None  # padrão: término agendado da transmissão
+    auto_stop: bool = False
+    wait_minutes: int = Field(15, ge=1, le=240)
+
+
+class AutostartIn(StrictModel):
+    enabled: bool
+
+
+# --------------------------------------------------------------- helpers
+def _replace_jobs(broadcast_id: str, reason: str) -> None:
+    for job in store.active_jobs_for(broadcast_id):
+        store.update_job(job["id"], state="cancelled", message=reason)
+
+
+def _schedule(broadcast_id, title, start, end, auto_stop, wait_minutes) -> dict:
+    _replace_jobs(broadcast_id, "Substituído por novo agendamento")
+    job = store.add_job(broadcast_id, title, start, end, auto_stop, wait_minutes)
+    store.log(job["id"], "info", f"[{title}] Início automático agendado")
+    scheduler.wake()
+    return job
+
+
+def _bind_stream(broadcast_id: str, title: str, stream_id: str | None, create: bool) -> str | None:
+    if create:
+        s = yt.create_stream(f"{title} - chave")
+        stream_id = s["id"]
+        store.log(None, "info", f"Chave de transmissão criada: {s['snippet']['title']}")
+    yt.bind(broadcast_id, stream_id or None)
+    return stream_id
+
+
+KEY_PLACEHOLDER = "{chave}"
+
+
+def _strip_stream_key(stream: dict) -> dict:
+    """Remove a chave secreta da resposta; ela só é entregue sob pedido explícito.
+
+    Além do campo streamName, a chave é trocada por {chave} em qualquer outro campo de
+    ingestionInfo (endereços HLS/DASH podem trazê-la embutida, ex.: ...?cid=CHAVE).
+    """
+    ing = stream.get("cdn", {}).get("ingestionInfo")
+    if not ing:
+        return stream
+    key = ing.get("streamName")
+    clean = {}
+    for k, v in ing.items():
+        if k == "streamName":
+            continue
+        if key and isinstance(v, str) and key in v:
+            v = v.replace(key, KEY_PLACEHOLDER)
+        clean[k] = v
+    return {**stream, "cdn": {**stream["cdn"], "ingestionInfo": clean}}
+
+
+async def _read_limited(file: UploadFile, limit: int, what: str) -> bytes:
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise UserError(f"{what} grande demais (máx. {limit // 1024 // 1024 or limit // 1024} "
+                        f"{'MB' if limit >= 1024 * 1024 else 'KB'})")
+    return data
+
+
+# ---------------------------------------------------------------- app/UI
+@app.get("/", include_in_schema=False)
+def index():
+    return FileResponse(config.STATIC_DIR / "index.html")
+
+
+@app.get("/api/app")
+def app_info():
+    return {"name": config.APP_NAME, "version": config.APP_VERSION, "data_dir": str(config.DATA_DIR)}
+
+
+@app.post("/api/app/show")
+def app_show():
+    """Usado por uma segunda instância do app para trazer a janela existente à frente."""
+    if show_window_callback:
+        show_window_callback()
+    return {"ok": True}
+
+
+_RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+_RUN_VALUE = "StreamScheduler"
+
+
+def _autostart_command() -> str:
+    if config.FROZEN:
+        return f'"{sys.executable}" --minimized'
+    pythonw = FsPath(sys.executable).with_name("pythonw.exe")
+    exe = pythonw if pythonw.exists() else FsPath(sys.executable)
+    return f'"{exe}" "{config.PROJECT_ROOT / "run.py"}" --minimized'
+
+
+def _linux_autostart_path() -> FsPath:
+    xdg_cfg = os.environ.get("XDG_CONFIG_HOME") or str(FsPath.home() / ".config")
+    return FsPath(xdg_cfg) / "autostart" / "stream-scheduler.desktop"
+
+
+def _linux_autostart_exec() -> str:
+    if config.PACKAGED and not config.FROZEN:
+        return "/usr/bin/stream-scheduler --minimized"
+    if config.FROZEN:
+        return f"{shlex.quote(sys.executable)} --minimized"
+    return f"{shlex.quote(sys.executable)} {shlex.quote(str(config.PROJECT_ROOT / 'run.py'))} --minimized"
+
+
+@app.get("/api/app/autostart")
+def get_autostart():
+    if sys.platform == "win32":
+        import winreg
+
+        try:
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY) as k:
+                winreg.QueryValueEx(k, _RUN_VALUE)
+                return {"supported": True, "enabled": True, "os_name": "Windows"}
+        except OSError:
+            return {"supported": True, "enabled": False, "os_name": "Windows"}
+    if sys.platform.startswith("linux"):
+        desktop_file = _linux_autostart_path()
+        enabled = False
+        if desktop_file.exists():
+            content = desktop_file.read_text(encoding="utf-8", errors="ignore")
+            enabled = "Hidden=true" not in content and "X-GNOME-Autostart-enabled=false" not in content
+        return {"supported": True, "enabled": enabled, "os_name": "Linux"}
+    return {"supported": False, "enabled": False, "os_name": "sistema"}
+
+
+@app.put("/api/app/autostart")
+def set_autostart(data: AutostartIn):
+    if sys.platform == "win32":
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
+            if data.enabled:
+                winreg.SetValueEx(k, _RUN_VALUE, 0, winreg.REG_SZ, _autostart_command())
+            else:
+                try:
+                    winreg.DeleteValue(k, _RUN_VALUE)
+                except FileNotFoundError:
+                    pass
+        store.log(None, "info", f"Iniciar com o Windows: {'ativado' if data.enabled else 'desativado'}")
+        return {"supported": True, "enabled": data.enabled, "os_name": "Windows"}
+    if sys.platform.startswith("linux"):
+        desktop_file = _linux_autostart_path()
+        if data.enabled:
+            desktop_file.parent.mkdir(parents=True, exist_ok=True)
+            desktop_file.write_text(
+                "[Desktop Entry]\n"
+                "Type=Application\n"
+                f"Name={config.APP_NAME}\n"
+                "Comment=Agendador de transmissões ao vivo do YouTube\n"
+                f"Exec={_linux_autostart_exec()}\n"
+                "Icon=stream-scheduler\n"
+                "Terminal=false\n"
+                "Categories=AudioVideo;Video;\n"
+                "X-GNOME-Autostart-enabled=true\n",
+                encoding="utf-8",
+            )
+        else:
+            try:
+                desktop_file.unlink()
+            except FileNotFoundError:
+                pass
+        store.log(None, "info", f"Iniciar com o Linux: {'ativado' if data.enabled else 'desativado'}")
+        return {"supported": True, "enabled": data.enabled, "os_name": "Linux"}
+    raise UserError("Disponível apenas no Windows e no Linux")
+
+
+# --------------------------------------------------------------------- auth
+_login_thread: threading.Thread | None = None
+
+
+def _do_login():
+    try:
+        yt.login()
+        ch = yt.channel()
+        store.log(None, "info", f"Conta conectada: {ch['title'] if ch else '(sem canal)'}")
+        scheduler.wake()
+    except UserError as e:
+        store.log(None, "error", f"Falha ao conectar conta: {e}")
+    except Exception as e:  # noqa: BLE001
+        log.exception("Falha no login OAuth")
+        store.log(None, "error", f"Falha ao conectar conta: {type(e).__name__}")
+
+
+@app.get("/api/auth/status")
+def auth_status():
+    authed = yt.is_authenticated()
+    channel = None
+    if authed:
+        try:
+            channel = yt.channel()
+        except Exception:  # noqa: BLE001
+            channel = None
+    return {
+        "has_client_secret": yt.has_client_secret(),
+        "client_secret_path": str(config.CLIENT_SECRET_PATH),
+        "authenticated": authed,
+        "login_in_progress": bool(_login_thread and _login_thread.is_alive()),
+        "channel": channel,
+    }
+
+
+@app.post("/api/auth/client-secret")
+async def upload_client_secret(file: UploadFile = File(...)):
+    raw = await _read_limited(file, MAX_SECRET_UPLOAD, "Arquivo")
+    try:
+        data = json.loads(raw.decode("utf-8-sig"))
+    except Exception as e:  # noqa: BLE001
+        raise UserError("Arquivo não é um JSON válido") from e
+    # Regrava só o necessário (descarta campos inesperados) e força os endpoints oficiais do Google.
+    clean = sanitize_client_config(data)
+    config.CLIENT_SECRET_PATH.parent.mkdir(parents=True, exist_ok=True)
+    config.CLIENT_SECRET_PATH.write_text(json.dumps(clean), encoding="utf-8")
+    restrict_file_to_owner(config.CLIENT_SECRET_PATH)
+    store.log(None, "info", "Arquivo de credenciais OAuth importado")
+    return {"ok": True}
+
+
+@app.post("/api/auth/login")
+def auth_login():
+    global _login_thread
+    if not yt.has_client_secret():
+        raise UserError("Importe primeiro o arquivo de credenciais do Google Cloud")
+    if not (_login_thread and _login_thread.is_alive()):
+        _login_thread = threading.Thread(target=_do_login, name="oauth-login", daemon=True)
+        _login_thread.start()
+    return {"started": True}
+
+
+@app.post("/api/auth/logout")
+def auth_logout():
+    yt.logout()
+    store.log(None, "info", "Conta desconectada")
+    return {"ok": True}
+
+
+# --------------------------------------------------------------- broadcasts
+@app.get("/api/broadcasts")
+def list_broadcasts(status: Literal["all", "upcoming", "active", "completed"] = "upcoming"):
+    return yt.list_broadcasts(status)
+
+
+@app.post("/api/broadcasts", status_code=201)
+def create_broadcast(data: BroadcastIn):
+    if to_utc(data.scheduled_start) < utcnow() - timedelta(minutes=1):
+        raise UserError("O horário de início deve estar no futuro")
+
+    b = yt.create_broadcast(
+        title=data.title,
+        description=data.description,
+        scheduled_start=data.scheduled_start,
+        scheduled_end=data.scheduled_end,
+        privacy=data.privacy,
+        made_for_kids=data.made_for_kids,
+        latency=data.latency,
+        enable_dvr=data.enable_dvr,
+        auto_start=data.yt_auto_start,
+        auto_stop=data.yt_auto_stop,
+    )
+    store.log(None, "info", f"Transmissão criada: {data.title} ({b['id']})")
+    warnings = []
+
+    if data.create_stream or data.stream_id:
+        try:
+            _bind_stream(b["id"], data.title, data.stream_id, data.create_stream)
+        except HttpError as e:
+            warnings.append(f"Transmissão criada, mas falhou ao criar/vincular a chave: {api_error(e)[1]}")
+
+    job = None
+    if data.schedule_start:
+        job = _schedule(b["id"], data.title, data.scheduled_start, data.scheduled_end,
+                        data.schedule_stop, data.wait_minutes)
+
+    return {"broadcast": yt.get_broadcast(b["id"]) or b, "job": job, "warnings": warnings}
+
+
+@app.patch("/api/broadcasts/{broadcast_id}")
+def update_broadcast(broadcast_id: YtId, data: BroadcastUpdate):
+    if data.scheduled_start and data.scheduled_end and to_utc(data.scheduled_end) <= to_utc(data.scheduled_start):
+        raise UserError("O término deve ser depois do início")
+
+    b = yt.update_broadcast(
+        broadcast_id,
+        title=data.title,
+        description=data.description,
+        scheduled_start=data.scheduled_start,
+        scheduled_end=data.scheduled_end,
+        clear_end=data.clear_end,
+        privacy=data.privacy,
+        made_for_kids=data.made_for_kids,
+        latency=data.latency,
+        enable_dvr=data.enable_dvr,
+        auto_start=data.yt_auto_start,
+        auto_stop=data.yt_auto_stop,
+    )
+    title = b["snippet"]["title"]
+    store.log(None, "info", f"Transmissão atualizada: {title}")
+    warnings = []
+
+    if data.create_stream or data.stream_id is not None:
+        try:
+            _bind_stream(broadcast_id, title, data.stream_id, data.create_stream)
+        except HttpError as e:
+            warnings.append(f"Dados salvos, mas falhou ao trocar a chave: {api_error(e)[1]}")
+
+    start = parse_iso(b["snippet"]["scheduledStartTime"])
+    end = parse_iso(b["snippet"]["scheduledEndTime"]) if b["snippet"].get("scheduledEndTime") else None
+    if data.schedule_start is True:
+        if data.schedule_stop and not end:
+            warnings.append("Encerramento automático ignorado: defina o horário de término")
+        _schedule(broadcast_id, title, start, end, data.schedule_stop and bool(end), data.wait_minutes)
+    elif data.schedule_start is False:
+        _replace_jobs(broadcast_id, "Início automático desativado")
+    else:
+        # Mantém agendamentos pendentes alinhados ao novo horário.
+        for job in store.active_jobs_for(broadcast_id):
+            if job["state"] == "pending":
+                store.update_job(job["id"], title=title, start_at=to_iso(start),
+                                 end_at=to_iso(end) if end else None)
+
+    return {"broadcast": yt.get_broadcast(broadcast_id) or b, "warnings": warnings}
+
+
+@app.post("/api/broadcasts/{broadcast_id}/thumbnail")
+async def upload_thumbnail(broadcast_id: YtId, file: UploadFile = File(...)):
+    raw = await _read_limited(file, MAX_THUMB_UPLOAD, "Imagem")
+    data, mimetype = await asyncio.to_thread(prepare_thumbnail, raw)
+    try:
+        res = await asyncio.to_thread(yt.set_thumbnail, broadcast_id, data, mimetype)
+    except HttpError as e:
+        _, msg = api_error(e)
+        if e.resp.status == 403:
+            msg = ("O YouTube recusou a miniatura. Para usar miniaturas personalizadas o canal precisa "
+                   "estar verificado (youtube.com/verify). Detalhe: " + msg)
+        raise HTTPException(502, msg) from e
+    store.log(None, "info", f"Miniatura enviada para {broadcast_id}")
+    return {"ok": True, "items": res.get("items", [])}
+
+
+@app.delete("/api/broadcasts/{broadcast_id}", status_code=204)
+def delete_broadcast(broadcast_id: YtId):
+    yt.delete_broadcast(broadcast_id)
+    _replace_jobs(broadcast_id, "Transmissão excluída")
+    store.log(None, "info", f"Transmissão excluída: {broadcast_id}")
+
+
+@app.post("/api/broadcasts/{broadcast_id}/end")
+def end_broadcast(broadcast_id: YtId):
+    """Encerra a transmissão (live -> complete). O início é feito pelo agendador (start-now)."""
+    b = yt.transition(broadcast_id, "complete")
+    store.log(None, "info", f"Transmissão encerrada manualmente: {broadcast_id}")
+    for job in store.active_jobs_for(broadcast_id):
+        store.update_job(job["id"], state="done", message="Encerrada manualmente")
+    return {"id": b.get("id"), "status": b.get("status")}
+
+
+@app.post("/api/broadcasts/{broadcast_id}/start-now")
+def start_now(broadcast_id: YtId, wait_minutes: Annotated[int, Query(ge=1, le=240)] = 10):
+    """Cria um agendamento imediato: o agendador espera o sinal do encoder e coloca no ar."""
+    b = yt.get_broadcast(broadcast_id)
+    if b is None:
+        raise HTTPException(404, "Transmissão não encontrada")
+    _replace_jobs(broadcast_id, "Substituído por 'Iniciar agora'")
+    job = store.add_job(broadcast_id, b["snippet"]["title"], utcnow(), None, False, wait_minutes)
+    store.log(job["id"], "info", f"[{job['title']}] Início imediato solicitado")
+    scheduler.wake()
+    return job
+
+
+# ------------------------------------------------------------------ streams
+@app.get("/api/streams")
+def list_streams():
+    return [_strip_stream_key(s) for s in yt.list_streams()]
+
+
+@app.get("/api/streams/{stream_id}/key")
+def stream_key(stream_id: YtId):
+    """Entrega a chave secreta de UMA chave, só quando o usuário pede (mostrar/copiar)."""
+    key = yt.get_stream_key(stream_id)
+    if key is None:
+        raise HTTPException(404, "Chave não encontrada")
+    return {"key": key}
+
+
+@app.post("/api/streams", status_code=201)
+def create_stream(data: StreamIn):
+    s = yt.create_stream(data.title, data.ingestion_type)
+    store.log(None, "info", f"Chave de transmissão criada: {data.title}")
+    return _strip_stream_key(s)
+
+
+@app.delete("/api/streams/{stream_id}", status_code=204)
+def delete_stream(stream_id: YtId):
+    yt.delete_stream(stream_id)
+    store.log(None, "info", f"Chave de transmissão excluída: {stream_id}")
+
+
+# --------------------------------------------------------------------- jobs
+@app.get("/api/jobs")
+def list_jobs():
+    return store.list_jobs()
+
+
+@app.post("/api/jobs", status_code=201)
+def create_job(data: JobIn):
+    b = yt.get_broadcast(data.broadcast_id)
+    if b is None:
+        raise HTTPException(404, "Transmissão não encontrada")
+    start = data.start_at or parse_iso(b["snippet"]["scheduledStartTime"])
+    end = data.end_at or (
+        parse_iso(b["snippet"]["scheduledEndTime"]) if b["snippet"].get("scheduledEndTime") else None
+    )
+    if end and to_utc(end) <= to_utc(start):
+        raise UserError("O término deve ser depois do início")
+    if data.auto_stop and not end:
+        raise UserError("Encerramento automático exige horário de término")
+    return _schedule(data.broadcast_id, b["snippet"]["title"], start, end, data.auto_stop, data.wait_minutes)
+
+
+@app.delete("/api/jobs/{job_id}")
+def cancel_job(job_id: Annotated[int, Path(ge=1)]):
+    job = store.get_job(job_id)
+    if job is None:
+        raise HTTPException(404, "Agendamento não encontrado")
+    if job["state"] in ("pending", "starting", "live"):
+        store.update_job(job_id, state="cancelled", message="Cancelado pelo usuário")
+        store.log(job_id, "info", f"[{job['title']}] Agendamento cancelado")
+    return store.get_job(job_id)
+
+
+# --------------------------------------------------------------- time/log
+@app.get("/api/time")
+def time_status():
+    st = clock.status()
+    st.pop("error", None)  # detalhes técnicos de rede ficam só no log
+    return st
+
+
+@app.post("/api/time/sync")
+def time_sync():
+    clock.sync()
+    _log_clock()
+    return time_status()
+
+
+@app.get("/api/events")
+def list_events(limit: Annotated[int, Query(ge=1, le=1000)] = 200):
+    return store.list_events(limit)
