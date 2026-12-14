@@ -38,6 +38,7 @@ hardware…); o app só cuida da agenda e das transições da transmissão no Yo
 - [Rotinas (transmissões recorrentes)](#rotinas-transmissões-recorrentes)
 - [Limites](#limites)
 - [Privacidade e segurança](#privacidade-e-segurança)
+- [Como o app protege você](#como-o-app-protege-você)
 - [Desenvolvimento](#desenvolvimento)
 - [Estrutura do projeto](#estrutura-do-projeto)
 - [Contribuindo](#contribuindo)
@@ -235,6 +236,97 @@ do app. Os horários são do fuso configurado no computador.
   [Español](docs/legal/TERMS.es.md) ([privacidad](docs/legal/PRIVACY.es.md)).
 
 Detalhes técnicos de segurança e como reportar uma vulnerabilidade: [SECURITY.md](SECURITY.md).
+
+## Como o app protege você
+
+O Stream Scheduler roda inteiro no seu computador. Não existe servidor do app na internet, conta
+no app ou cópia dos seus dados em outro lugar. Abaixo, o que isso significa na prática.
+
+### Sua senha do Google
+
+- O app **nunca vê a sua senha**. O login acontece na página oficial do Google, no seu navegador.
+  O app recebe só uma autorização (token) para usar a API do YouTube no seu nome.
+- A autorização pedida é a do YouTube (`youtube.force-ssl`). Ela permite gerenciar as
+  transmissões, chaves, miniaturas e playlists do canal. Ela **não** dá acesso ao Gmail, ao Drive,
+  aos contatos nem a outros serviços do Google.
+- Você usa a **sua própria credencial** do Google Cloud. Nenhum segredo do desenvolvedor vem dentro
+  do app. Assim, ninguém além de você controla o projeto que acessa a sua conta.
+- Você pode cortar o acesso a qualquer momento: no app, em **Desconectar**, ou em
+  <https://myaccount.google.com/permissions>.
+
+### O login guardado no computador
+
+- **Windows:** a autorização é gravada **cifrada** com a proteção do próprio Windows (DPAPI),
+  ligada ao seu usuário do Windows. Copiado para outro computador ou aberto por outro usuário, o
+  arquivo não serve para nada. Um arquivo de login sem cifra é recusado.
+- **Linux:** o arquivo fica numa pasta que só o seu usuário consegue ler (permissões `0700`/`0600`).
+- **Desconectar** revoga a autorização no Google e apaga o login, os agendamentos, as rotinas e o
+  log do computador.
+
+### Sua chave de transmissão
+
+- A chave secreta (a que vai no OBS) **não aparece nas listas**. Ela só é buscada quando você
+  clica em mostrar ou copiar.
+- Se o YouTube devolver a chave dentro de outro campo (endereços HLS/DASH), o app a troca por
+  `{chave}` antes de mostrar.
+
+### Outros programas e sites abertos no seu PC
+
+A janela do app conversa com um pequeno servidor interno. Esse servidor é protegido para que
+nada além da própria janela consiga usá-lo:
+
+- Escuta só no próprio computador (`127.0.0.1`), nunca na rede ou na internet.
+- A cada abertura, o app cria uma **senha aleatória nova**, que só a janela conhece. Sem ela, o
+  servidor não responde. Um site malicioso aberto no navegador não consegue criar transmissões nem
+  ler os seus dados.
+- Endereços falsos que apontam para o seu computador (ataque de *DNS rebinding*) são recusados.
+- A janela só carrega código do próprio app e bloqueia scripts externos. A fonte e os ícones vêm
+  dentro do app, sem chamadas a servidores de terceiros.
+
+### O que você envia ao YouTube
+
+- Toda miniatura é **regravada em JPEG antes do envio**. Os metadados da foto, como **localização
+  GPS**, modelo do celular e data, são removidos.
+- Imagens são conferidas (formato, tamanho e resolução) antes de serem aceitas.
+- Os modelos de título e descrição das rotinas aceitam só os marcadores da lista (`{data}`,
+  `{hora}`...). Um texto digitado não consegue executar nada no app.
+
+### Seus dados e a sua privacidade
+
+- **Sem telemetria, sem anúncios, sem rastreamento.** O app fala só com o Google (login e API do
+  YouTube) e com servidores de hora, sempre por **HTTPS com certificado verificado**.
+- Agendamentos encerrados, histórico das rotinas e log são **apagados sozinhos depois de 30 dias**.
+- A cota da API é protegida: limite de transmissões criadas por minuto, espera crescente após
+  falhas e pausa automática quando a cota acaba. Um erro não fica repetindo chamadas.
+- Uma rotina nunca cria a mesma transmissão duas vezes. Cada data é reservada antes de ir ao
+  YouTube e, se a resposta for incerta, o app marca a data como falha para você conferir, em vez
+  de arriscar uma duplicata.
+
+### Como o app é gerado
+
+- O código é aberto e pode ser conferido neste repositório.
+- Cada build verifica as bibliotecas usadas contra a base de vulnerabilidades conhecidas
+  (`pip-audit`) e é **interrompido** se encontrar alguma.
+- O instalador do Windows ainda não tem assinatura digital. Baixe só da página de
+  [Releases](https://github.com/giutr909/Stream-Scheduler/releases/latest) e confira o SHA-256
+  publicado lá. No PowerShell: `Get-FileHash .\StreamScheduler-Setup-<versão>.exe`.
+
+### O que o app não consegue proteger
+
+Nenhum programa protege contra tudo. Fica com você:
+
+- **Vírus ou programa malicioso rodando com o seu usuário** pode agir como você, inclusive usar o
+  app. Mantenha o sistema e o antivírus atualizados.
+- **Computador compartilhado com o mesmo usuário:** quem usa o seu login do Windows ou do Linux
+  também usa o app. Use contas separadas e senha na tela de bloqueio.
+- **Linux:** o login não é cifrado (só protegido por permissões). Em notebook ou PC compartilhado,
+  ative a criptografia do disco ou da pasta pessoal.
+- **Chave copiada:** depois que você copia a chave para o OBS, ela fica na área de transferência
+  e na configuração do OBS. Se a chave vazar, crie uma nova na tela **Chaves**.
+- **O arquivo de credencial do Google Cloud** (`client_secret.json`) não deve ser publicado nem
+  enviado a ninguém.
+
+Encontrou uma falha? Não abra issue pública: veja como reportar em [SECURITY.md](SECURITY.md).
 
 ## Desenvolvimento
 
