@@ -7,6 +7,29 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Alterado
+
+- Novo ícone (calendário azul com símbolo de transmissão), diferente do logotipo do YouTube, como
+  pedem as diretrizes de marca do Google.
+- **Desconectar** (na interface e em `run.py logout`) agora também apaga os agendamentos e o log
+  salvos no computador.
+- Licença declarada como GPL-3.0-only também no pacote `.deb`.
+
+### Adicionado
+
+- **Inglês e espanhol**, além do português: interface, mensagens do agendador, bandeja e
+  instalador. O idioma vem do instalador (ou do Windows/Linux) e pode ser trocado em
+  **Configurações → Idioma** (gravado em `settings.json` na pasta de dados).
+- **Termos de Uso** ([TERMS.md](TERMS.md)), mostrados no instalador e linkados no app: o usuário é
+  o controlador dos dados tratados no app (LGPD) e os dados enviados ao YouTube ficam sob a
+  responsabilidade do Google. Termos e política de privacidade traduzidos para inglês e espanhol
+  em `docs/legal/`, incluídos no instalador e no `.deb`.
+- Retenção de dados: agendamentos encerrados e eventos do log com mais de 30 dias são apagados
+  automaticamente (verificação diária), conforme as políticas da API do YouTube.
+- Documentação do pacote `.deb` para Linux (experimental) e de como o token é protegido no Linux.
+- `build/screenshots.py`: gera os prints da documentação a partir da interface real, com dados
+  fictícios; prints de `docs/images` refeitos com o ícone novo.
+
 ## [1.2.0] - 2026-12-13
 
 Primeira versão pública.

@@ -1,6 +1,6 @@
 # Política de Privacidade
 
-*Última atualização: 13/12/2026 · vale para o Stream Scheduler 1.2.0 e posteriores*
+*Última atualização: 14/12/2026 · vale para o Stream Scheduler 1.2.0 e posteriores*
 
 O Stream Scheduler é um app de código aberto que roda **inteiramente no seu computador**. Esta
 política explica quais dados ele usa, onde eles ficam e como apagá-los, em linha com a Lei Geral de
@@ -39,18 +39,25 @@ Com a sua autorização (escopo `youtube.force-ssl`), o app lê e altera, **só 
 
 O app não acessa vídeos comuns, comentários, inscritos, dados financeiros nem nenhuma outra conta.
 O uso dessas informações segue a [Política de Privacidade do Google](https://policies.google.com/privacy),
-e, ao conectar a conta, você concorda com os [Termos de Serviço do YouTube](https://www.youtube.com/t/terms).
+e, ao conectar a conta, você concorda com os [Termos de Serviço do YouTube](https://www.youtube.com/t/terms)
+e com os [Termos de Uso do Stream Scheduler](TERMS.md).
+
+Tudo o que o app envia ao YouTube (transmissões, títulos, descrições, miniaturas) passa a ser
+armazenado e tratado **pelo Google**, que é o responsável por esses dados na plataforma dele, conforme
+os Termos de Serviço do YouTube e a Política de Privacidade do Google.
 
 ## O que fica guardado no seu computador
 
-Na pasta `%LOCALAPPDATA%\StreamScheduler` (ou `data/` ao rodar pelo código-fonte), com permissão
-só para o seu usuário, o SYSTEM e os administradores:
+Na pasta `%LOCALAPPDATA%\StreamScheduler` no Windows, `~/.local/share/stream-scheduler` no Linux ou
+`data/` ao rodar pelo código-fonte. A pasta fica acessível só ao seu usuário (no Windows, também ao
+SYSTEM e aos administradores; no Linux, ao root):
 
 | Arquivo | Conteúdo | Por quanto tempo |
 | --- | --- | --- |
 | `client_secret.json` | A credencial OAuth que **você** criou no Google Cloud | Até você trocar ou apagar |
-| `token.bin` | O login da conta, cifrado com DPAPI do Windows | Até você clicar em **Desconectar** (o token também é revogado no Google) |
-| `scheduler.db` | Agendamentos (ID e título da transmissão, horários, estado) e o log de eventos | Até você apagar a pasta ou desinstalar escolhendo apagar os dados |
+| `token.bin` | O login da conta: cifrado com DPAPI no Windows; no Linux, sem cifra, com permissão só do seu usuário (`0600`) | Até você clicar em **Desconectar** (o token também é revogado no Google) |
+| `scheduler.db` | Agendamentos (ID e título da transmissão, horários, estado) e o log de eventos | Agendamentos encerrados e eventos: apagados automaticamente após **30 dias**. Tudo é apagado ao **Desconectar** |
+| `settings.json` | Preferências do app (por enquanto, só o idioma) | Até você apagar a pasta de dados |
 | `stream-scheduler.log` | Registro técnico para diagnóstico | Rotativo, no máximo cerca de 4 MB |
 | `webview/` | Cache da janela do app | Até você apagar a pasta |
 
@@ -72,11 +79,12 @@ Nenhum dado é enviado aos mantenedores do Stream Scheduler.
 
 Como os dados estão com você, você exerce os direitos do art. 18 da LGPD diretamente:
 
-- **Acesso:** abra a pasta `%LOCALAPPDATA%\StreamScheduler`, a tela **Log** ou a tela **Agendamentos**.
+- **Acesso:** abra a pasta de dados, a tela **Log** ou a tela **Agendamentos**.
 - **Revogar o consentimento:** **Configurações → Desconectar**, ou remova o app em
   <https://myaccount.google.com/permissions>.
-- **Eliminação:** apague a pasta de dados, ou desinstale o app e responda **Sim** quando o
-  desinstalador perguntar se deve apagar os dados. Transmissões e chaves ficam no YouTube e são
+- **Eliminação:** **Desconectar** apaga os agendamentos e o log. Para apagar tudo, apague a pasta de
+  dados, ou desinstale o app e responda **Sim** quando o desinstalador perguntar se deve apagar os
+  dados (no Linux: `sudo apt remove stream-scheduler` e apague `~/.local/share/stream-scheduler`). Transmissões e chaves ficam no YouTube e são
   gerenciadas lá.
 
 Para dados mantidos pelo Google, use as ferramentas do Google, como
@@ -95,6 +103,9 @@ outras) estão descritas em [SECURITY.md](SECURITY.md).
 ## Mudanças nesta política
 
 Mudanças são publicadas neste arquivo e registradas no [CHANGELOG](CHANGELOG.md).
+
+Traduções: [English](docs/legal/PRIVACY.en.md) · [Español](docs/legal/PRIVACY.es.md). Em caso de
+divergência, vale a versão em português.
 
 ## Contato
 

@@ -2,11 +2,17 @@
 
 import sqlite3
 import threading
+from datetime import timedelta
 from pathlib import Path
 
+from .i18n import tr
 from .timeutil import to_iso, utcnow
 
 ACTIVE_STATES = ("pending", "starting", "live")
+
+# Dados vindos da API do YouTube (títulos, mensagens) não ficam guardados indefinidamente:
+# agendamentos encerrados e eventos do log são apagados depois deste prazo.
+RETENTION_DAYS = 30
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS jobs (
@@ -74,9 +80,9 @@ class Store:
         now = to_iso(utcnow())
         job_id = self._write(
             "INSERT INTO jobs (broadcast_id, title, start_at, end_at, auto_stop, wait_minutes, state,"
-            " message, created_at, updated_at) VALUES (?,?,?,?,?,?,'pending','Aguardando horário',?,?)",
+            " message, created_at, updated_at) VALUES (?,?,?,?,?,?,'pending',?,?,?)",
             (broadcast_id, title, to_iso(start_at), to_iso(end_at) if end_at else None,
-             int(auto_stop), wait_minutes, now, now),
+             int(auto_stop), wait_minutes, tr("Aguardando horário"), now, now),
         )
         return self.get_job(job_id)
 
@@ -122,3 +128,23 @@ class Store:
 
     def list_events(self, limit: int = 200) -> list[dict]:
         return [dict(r) for r in self._all("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,))]
+
+    # ----------------------------------------------------------- retenção
+    def purge_older_than(self, days: int = RETENTION_DAYS) -> tuple[int, int]:
+        """Apaga eventos e agendamentos encerrados com mais de `days` dias. Agendamentos ativos ficam.
+        Retorna (agendamentos apagados, eventos apagados)."""
+        cutoff = to_iso(utcnow() - timedelta(days=days))
+        q = f"DELETE FROM jobs WHERE updated_at < ? AND state NOT IN ({','.join('?' * len(ACTIVE_STATES))})"
+        with self._lock:
+            jobs = self._conn.execute(q, (cutoff, *ACTIVE_STATES)).rowcount
+            events = self._conn.execute("DELETE FROM events WHERE ts < ?", (cutoff,)).rowcount
+            self._conn.commit()
+        return jobs, events
+
+    def clear_all(self) -> None:
+        """Apaga todos os agendamentos e o log (usado ao desconectar a conta)."""
+        with self._lock:
+            self._conn.execute("DELETE FROM jobs")
+            self._conn.execute("DELETE FROM events")
+            self._conn.commit()
+            self._conn.execute("VACUUM")  # não deixa os dados apagados nas páginas livres do arquivo

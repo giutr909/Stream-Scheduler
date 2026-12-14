@@ -7,7 +7,7 @@
 **Agende transmissões ao vivo do YouTube e deixe o app colocá-las no ar no horário certo.**
 
 [![Licença: GPL v3](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue.svg)](LICENSE)
-![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%20%7C%2011-0078D6)
+![Plataforma](https://img.shields.io/badge/plataforma-Windows%2010%20%7C%2011%20%C2%B7%20Linux%20(.deb)-0078D6)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB)
 [![Release](https://img.shields.io/github/v/release/giutr909/Stream-Scheduler?label=vers%C3%A3o)](https://github.com/giutr909/Stream-Scheduler/releases/latest)
 
@@ -64,6 +64,8 @@ hardware…); o app só cuida da agenda e das transições da transmissão no Yo
 - **Hora oficial pela internet**: NTP.br (Hora Legal Brasileira), com Google, pool.ntp.org e HTTPS
   como alternativas. Todo agendamento usa essa hora, não o relógio do PC.
 - Log de eventos e histórico de agendamentos.
+- **Três idiomas**: português (Brasil), inglês e espanhol, no app e no instalador. O idioma
+  escolhido no instalador vale para o app e pode ser trocado em **Configurações → Idioma**.
 
 ## Telas
 
@@ -106,6 +108,18 @@ ativação pode levar 24 h).
 Miniaturas personalizadas exigem canal verificado (<https://www.youtube.com/verify>).
 O passo a passo completo, com cada tela, está no [manual](docs/MANUAL.md).
 
+### Linux (experimental)
+
+Há um pacote `.deb` para Ubuntu e Debian (amd64, Python 3.10–3.13), gerado por
+`build/linux/build_deb.py`:
+
+```sh
+sudo apt install ./stream-scheduler_<versão>_amd64.deb
+stream-scheduler
+```
+
+A primeira configuração é a mesma do Windows. Os dados ficam em `~/.local/share/stream-scheduler`.
+
 > **Windows SmartScreen:** o instalador ainda não é assinado digitalmente, então o Windows pode
 > mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
 > Confira o SHA-256 publicado na página da release antes de executar.
@@ -138,9 +152,16 @@ Por isso a opção "Iniciar com o Windows" vem recomendada.
   YouTube) e com servidores de hora. Veja a [Política de Privacidade](PRIVACY.md).
 - **Você usa a sua própria credencial** do Google Cloud. Nenhuma chave de API ou segredo OAuth vem
   embutido no app ou no repositório.
-- O login fica cifrado com DPAPI do Windows; **Desconectar** também revoga o acesso no Google.
-- Ao conectar sua conta você concorda com os [Termos de Serviço do YouTube](https://www.youtube.com/t/terms);
-  o acesso aos dados segue a [Política de Privacidade do Google](https://policies.google.com/privacy).
+- No Windows o login fica cifrado com DPAPI; no Linux fica num arquivo legível só pelo seu usuário
+  (permissão `0600`). **Desconectar** revoga o acesso no Google e apaga os dados locais.
+- Agendamentos encerrados e o log são apagados automaticamente depois de 30 dias.
+- Ao conectar sua conta você concorda com os [Termos de Serviço do YouTube](https://www.youtube.com/t/terms)
+  e com os [Termos de Uso](TERMS.md) do app; o acesso aos dados segue a
+  [Política de Privacidade do Google](https://policies.google.com/privacy).
+- **Quem usa o app é o controlador** dos dados tratados nele (LGPD). Os dados enviados ao YouTube
+  ficam sob a responsabilidade do Google, conforme os termos e a política de privacidade dele.
+- Termos e política em outros idiomas: [English](docs/legal/TERMS.en.md) ([privacy](docs/legal/PRIVACY.en.md)) ·
+  [Español](docs/legal/TERMS.es.md) ([privacidad](docs/legal/PRIVACY.es.md)).
 
 Detalhes técnicos de segurança e como reportar uma vulnerabilidade: [SECURITY.md](SECURITY.md).
 
@@ -185,21 +206,24 @@ stream_scheduler/
   web.py                       API REST local (FastAPI)
   scheduler.py                 loop que inicia/encerra transmissões no horário
   youtube_client.py            YouTube Data API v3 + OAuth
-  security.py                  token da API local, DPAPI, cabeçalhos, permissões da pasta
+  security.py                  token da API local, DPAPI (Windows), cabeçalhos, permissões da pasta
   timeutil.py                  hora oficial (NTP / HTTPS) e datas
   imaging.py                   conversão das miniaturas
   storage.py                   SQLite: agendamentos e log
-  static/                      interface (index.html, app.js, app.css)
+  i18n.py                      idiomas (pt-BR, en, es) das mensagens do servidor e da bandeja
+  static/                      interface (index.html, app.js, i18n.js, app.css)
 build/
   build.py                     gera o .exe e o instalador (Windows)
   linux/build_deb.py           gera o pacote .deb (Ubuntu/Debian)
   StreamScheduler.spec         configuração do PyInstaller
   installer.iss                script do Inno Setup
   collect_licenses.py          gera THIRD-PARTY-NOTICES.txt
+  screenshots.py               gera os prints de docs/images com dados fictícios
   make_icon.py                 gera o ícone
 docs/
   MANUAL.md                    manual do usuário
   RELEASING.md                 checklist de release
+  legal/                       termos de uso e política de privacidade em inglês e espanhol
   images/                      capturas de tela das funcionalidades
 .github/                       modelos de issue e pull request
 ```
@@ -214,9 +238,11 @@ request. Para dúvidas e bugs, use as [issues](https://github.com/giutr909/Strea
 Copyright © 2026 os autores do Stream Scheduler.
 
 Este programa é software livre: você pode redistribuí-lo e/ou modificá-lo sob os termos da
-**GNU General Public License versão 3**, publicada pela Free Software Foundation. Ele é distribuído
+**GNU General Public License, somente a versão 3** (GPL-3.0-only), publicada pela Free Software
+Foundation. Ele é distribuído
 na esperança de ser útil, mas **sem nenhuma garantia**. Veja o arquivo [LICENSE](LICENSE).
 
 As dependências mantêm as suas próprias licenças (MIT, BSD, Apache-2.0, LGPL-3.0, MPL-2.0 e outras,
-todas compatíveis com a GPL v3); o instalador inclui os textos em `THIRD-PARTY-NOTICES.txt`.
+todas compatíveis com a GPL v3); o instalador e o pacote `.deb` incluem os textos em
+`THIRD-PARTY-NOTICES.txt`.
 YouTube é marca registrada do Google LLC.

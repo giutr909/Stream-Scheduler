@@ -24,14 +24,18 @@ const dateKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getD
 const timeKey = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const isoParts = (iso) => (iso ? { date: dateKey(new Date(iso)), time: timeKey(new Date(iso)) } : { date: "", time: "" });
 const partsDate = (date, time) => (date && time ? new Date(`${date}T${time}`) : null);
-const fmt = (iso) => (iso ? new Date(iso).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : "—");
-const fmtLong = (d) => d.toLocaleString("pt-BR", { weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit" });
+const fmt = (iso) => (iso ? new Date(iso).toLocaleString(LOCALE, { dateStyle: "short", timeStyle: "short" }) : "—");
+const fmtTime = (iso) => new Date(iso).toLocaleTimeString(LOCALE, { timeStyle: "short" });
+const fmtLong = (d) => d.toLocaleString(LOCALE, { weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit" });
 
 const LIFE = { created: "Incompleta", ready: "Pronta", testing: "Em teste", testStarting: "Iniciando teste",
   live: "AO VIVO", liveStarting: "Entrando no ar", complete: "Encerrada", revoked: "Revogada" };
 const JOB = { pending: "Aguardando", starting: "Iniciando", live: "No ar", done: "Concluído", failed: "Falhou", cancelled: "Cancelado" };
 const PRIV = { private: "Privada", unlisted: "Não listada", public: "Pública" };
 const ACTIVE_JOB = ["pending", "starting", "live"];
+const lifeLabel = (s) => (LIFE[s] ? t(LIFE[s]) : s);
+const jobLabel = (s) => (JOB[s] ? t(JOB[s]) : s);
+const privLabel = (s) => (PRIV[s] ? t(PRIV[s]) : s);
 
 function toast(msg, err = false) {
   const el = document.createElement("div");
@@ -71,7 +75,7 @@ async function api(path, opts = {}) {
   if (!r.ok) {
     let msg = data?.detail ?? r.statusText;
     if (Array.isArray(msg)) msg = msg.map((d) => d.msg.replace(/^Value error, /, "")).join("; ");
-    if (r.status === 401) msg = "Sessão inválida. Feche e abra o Stream Scheduler novamente.";
+    if (r.status === 401) msg = t("Sessão inválida. Feche e abra o Stream Scheduler novamente.");
     if (r.status === 409 && data?.reason === "youtube_not_connected") refreshAuth();
     throw new Error(msg);
   }
@@ -113,20 +117,21 @@ async function loadTime(force = false) {
     const info = $("#clock-info");
     if (t.synced) {
       const off = t.offset_seconds;
-      info.textContent = `hora oficial · ${t.source.replace(/^(NTP|HTTPS?) (https:\/\/)?/, "")} · PC ${off >= 0 ? "atrasado" : "adiantado"} ${Math.abs(off).toFixed(1)} s`;
+      const vars = { src: t.source.replace(/^(NTP|HTTPS?) (https:\/\/)?/, ""), s: Math.abs(off).toFixed(1) };
+      info.textContent = off >= 0 ? tr("hora oficial · {src} · PC atrasado {s} s", vars) : tr("hora oficial · {src} · PC adiantado {s} s", vars);
       info.classList.toggle("bad", Math.abs(off) > 2);
     } else {
-      info.textContent = "sem hora oficial — usando relógio do PC";
+      info.textContent = tr("sem hora oficial — usando relógio do PC");
       info.classList.add("bad");
     }
-    if (force) toast("Hora oficial sincronizada");
+    if (force) toast(tr("Hora oficial sincronizada"));
     return t;
   } catch (e) {
     if (force) toast(e.message, true);
   }
 }
 $("#clock").addEventListener("click", () => loadTime(true));
-setInterval(() => { $("#clock-time").textContent = officialNow().toLocaleTimeString("pt-BR"); }, 250);
+setInterval(() => { $("#clock-time").textContent = officialNow().toLocaleTimeString(LOCALE); }, 250);
 setInterval(loadTime, 600000);
 
 // =====================================================================
@@ -161,7 +166,7 @@ async function refreshAuth() {
   const acc = $("#account");
   if (a.authenticated) {
     const ch = a.channel;
-    acc.innerHTML = `${ch?.thumbnail ? `<img src="${esc(ch.thumbnail)}" alt="">` : ""}<span class="ellipsis">${esc(ch?.title ?? "Conta conectada")}</span>`;
+    acc.innerHTML = `${ch?.thumbnail ? `<img src="${esc(ch.thumbnail)}" alt="">` : ""}<span class="ellipsis">${esc(ch?.title ?? t("Conta conectada"))}</span>`;
     if (["setup", undefined].includes(currentView())) {
       const v = location.hash.slice(1);
       if (v === "new") openEditor(null);
@@ -169,49 +174,56 @@ async function refreshAuth() {
     }
     refreshSignal();
   } else {
-    acc.innerHTML = `<span>Não conectado</span>`;
+    acc.innerHTML = `<span>${t("Não conectado")}</span>`;
     renderSetup(a);
     if (currentView() !== "settings") showView("setup");
   }
   return a;
 }
 
-const LEGAL = `<p class="legal small muted">Ao conectar sua conta você concorda com os
-  <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">Termos de Serviço do YouTube</a>.
-  O acesso aos dados segue a <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política de Privacidade do Google</a>
-  e a <a href="https://github.com/giutr909/Stream-Scheduler/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Política de Privacidade do Stream Scheduler</a>.
-  Você pode revogar o acesso a qualquer momento em Configurações → Desconectar ou em
-  <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">myaccount.google.com/permissions</a>.</p>`;
+// Links legais no idioma ativo (Termos e Privacidade do app, do YouTube e do Google).
+function legalHtml() {
+  const hl = LANG === "pt-BR" ? "pt-BR" : LANG;
+  const repo = "https://github.com/giutr909/Stream-Scheduler/blob/main/";
+  const doc = (name) => repo + (LANG === "pt-BR" ? `${name}.md` : `docs/legal/${name}.${LANG}.md`);
+  const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+  return `<p class="legal small muted">${t("Ao conectar sua conta você concorda com os {ytTerms} e com os {terms}. O acesso aos dados segue a {googlePrivacy} e a {privacy}. Você é responsável pelos dados que trata com o app; os dados enviados ao YouTube ficam sob a responsabilidade do Google. Você pode revogar o acesso a qualquer momento em Configurações → Desconectar ou em {perms}.", {
+    ytTerms: link(`https://www.youtube.com/t/terms?hl=${hl}`, t("Termos de Serviço do YouTube")),
+    terms: link(doc("TERMS"), t("Termos de Uso do Stream Scheduler")),
+    googlePrivacy: link(`https://policies.google.com/privacy?hl=${hl}`, t("Política de Privacidade do Google")),
+    privacy: link(doc("PRIVACY"), t("Política de Privacidade do Stream Scheduler")),
+    perms: link("https://myaccount.google.com/permissions", "myaccount.google.com/permissions"),
+  })}</p>`;
+}
 
 function renderSetup(a) {
   const body = $("#setup-body");
   if (!a.has_client_secret) {
     body.innerHTML = `
-      <h2>Bem-vindo! Vamos conectar ao YouTube</h2>
-      <p class="muted">O app usa a API oficial do YouTube. Na primeira vez é preciso criar uma credencial gratuita no Google Cloud (5 minutos):</p>
+      <h2>${t("Bem-vindo! Vamos conectar ao YouTube")}</h2>
+      <p class="muted">${t("O app usa a API oficial do YouTube. Na primeira vez é preciso criar uma credencial gratuita no Google Cloud (5 minutos):")}</p>
       <ol>
-        <li>Acesse <b>console.cloud.google.com</b> e crie um projeto.</li>
-        <li><b>APIs e serviços → Biblioteca</b> → ative a <b>YouTube Data API v3</b>.</li>
-        <li><b>Tela de consentimento OAuth</b> → tipo <b>Externo</b> → adicione seu e-mail em <b>Usuários de teste</b>.</li>
-        <li><b>Credenciais → Criar credenciais → ID do cliente OAuth</b> → tipo <b>App para computador</b>.</li>
-        <li>Clique em <b>Fazer download do JSON</b> e importe o arquivo abaixo.</li>
+        <li>${t("Acesse <b>console.cloud.google.com</b> e crie um projeto.")}</li>
+        <li>${t("<b>APIs e serviços → Biblioteca</b> → ative a <b>YouTube Data API v3</b>.")}</li>
+        <li>${t("<b>Tela de consentimento OAuth</b> → tipo <b>Externo</b> → adicione seu e-mail em <b>Usuários de teste</b>.")}</li>
+        <li>${t("<b>Credenciais → Criar credenciais → ID do cliente OAuth</b> → tipo <b>App para computador</b>.")}</li>
+        <li>${t("Clique em <b>Fazer download do JSON</b> e importe o arquivo abaixo.")}</li>
       </ol>
-      <div class="drop" id="secret-drop">Arraste o arquivo <b>client_secret….json</b> aqui ou clique para escolher</div>
+      <div class="drop" id="secret-drop">${t("Arraste o arquivo <b>client_secret….json</b> aqui ou clique para escolher")}</div>
       <input type="file" id="secret-file" accept=".json,application/json" hidden>
-      ${LEGAL}`;
+      ${legalHtml()}`;
     setupDrop($("#secret-drop"), $("#secret-file"), uploadClientSecret);
   } else if (a.login_in_progress) {
-    body.innerHTML = `<h2>Conectando…</h2><p>Conclua o login na janela do navegador que foi aberta e autorize o acesso ao YouTube. Esta tela atualiza sozinha.</p>`;
+    body.innerHTML = `<h2>${t("Conectando…")}</h2><p>${t("Conclua o login na janela do navegador que foi aberta e autorize o acesso ao YouTube. Esta tela atualiza sozinha.")}</p>`;
   } else {
     body.innerHTML = `
-      <h2>Conectar conta do YouTube</h2>
-      <p class="muted">Credenciais importadas. Agora faça login com a conta Google dona do canal.
-      O navegador vai abrir para você autorizar o acesso.</p>
+      <h2>${t("Conectar conta do YouTube")}</h2>
+      <p class="muted">${t("Credenciais importadas. Agora faça login com a conta Google dona do canal. O navegador vai abrir para você autorizar o acesso.")}</p>
       <div class="setup-actions">
-        <button class="btn primary" data-action="login">Conectar conta do YouTube</button>
-        <button class="btn ghost" data-action="replace-secret">Trocar arquivo de credenciais</button>
+        <button class="btn primary" data-action="login">${t("Conectar conta do YouTube")}</button>
+        <button class="btn ghost" data-action="replace-secret">${t("Trocar arquivo de credenciais")}</button>
       </div>
-      ${LEGAL}
+      ${legalHtml()}
       <input type="file" id="secret-file" accept=".json,application/json" hidden>`;
   }
 }
@@ -229,7 +241,7 @@ function setupDrop(zone, input, handler) {
 
 async function uploadClientSecret(file) {
   const fd = new FormData(); fd.append("file", file);
-  await act(() => api("/auth/client-secret", { method: "POST", body: fd }), "Credenciais importadas");
+  await act(() => api("/auth/client-secret", { method: "POST", body: fd }), t("Credenciais importadas"));
   refreshAuth();
 }
 
@@ -249,8 +261,8 @@ async function login() {
 }
 
 async function logout() {
-  if (!confirm("Desconectar a conta do YouTube? Agendamentos pendentes não serão executados até reconectar.")) return;
-  await act(() => api("/auth/logout", { method: "POST" }), "Conta desconectada");
+  if (!confirm(t("Desconectar a conta do YouTube?\n\nO acesso será revogado no Google e os agendamentos e o log salvos neste computador serão apagados. As transmissões no YouTube não são afetadas."))) return;
+  await act(() => api("/auth/logout", { method: "POST" }), t("Conta desconectada"));
   state.keys.clear(); state.shownKeys.clear();
   refreshAuth();
 }
@@ -259,18 +271,18 @@ async function logout() {
 // Sinal do encoder (detecção nas chaves)
 // =====================================================================
 function streamSig(s) {
-  if (!s) return { cls: "off", text: "chave não encontrada" };
+  if (!s) return { cls: "off", text: t("chave não encontrada") };
   const st = s.status?.streamStatus, health = s.status?.healthStatus?.status;
   if (st === "active") {
-    if (health === "bad" || health === "revoked") return { cls: "bad", text: "SINAL ON · instável" };
-    return { cls: "on", text: "SINAL ON" };
+    if (health === "bad" || health === "revoked") return { cls: "bad", text: t("SINAL ON · instável") };
+    return { cls: "on", text: t("SINAL ON") };
   }
-  if (st === "error") return { cls: "bad", text: "ERRO NA CHAVE" };
-  return { cls: "off", text: "SINAL OFF" };
+  if (st === "error") return { cls: "bad", text: t("ERRO NA CHAVE") };
+  return { cls: "off", text: t("SINAL OFF") };
 }
 
 function sigHtml(streamId) {
-  if (!streamId) return `<span class="sig off">sem chave</span>`;
+  if (!streamId) return `<span class="sig off">${t("sem chave")}</span>`;
   const sig = streamSig(state.streams.find((s) => s.id === streamId));
   return `<span class="sig ${sig.cls}" data-sig="${esc(streamId)}">${sig.text}</span>`;
 }
@@ -285,17 +297,17 @@ async function refreshSignal(manual = false) {
     return;
   }
   updateSignalUI();
-  if (manual) toast(`${state.streams.length} chave(s) detectada(s)`);
+  if (manual) toast(t("{n} chave(s) detectada(s)", { n: state.streams.length }));
 }
 
 function updateSignalUI() {
   const on = state.streams.filter((s) => s.status?.streamStatus === "active");
   const badge = $("#signal-badge");
   badge.classList.toggle("on", on.length > 0);
-  $("#signal-text").textContent = !state.streamsAt ? "Encoder: verificando…"
-    : on.length === 0 ? "Encoder: SEM SINAL"
-    : on.length === 1 ? `Encoder: SINAL ON · ${on[0].snippet.title}`
-    : `Encoder: SINAL ON em ${on.length} chaves`;
+  $("#signal-text").textContent = !state.streamsAt ? t("Encoder: verificando…")
+    : on.length === 0 ? t("Encoder: SEM SINAL")
+    : on.length === 1 ? t("Encoder: SINAL ON · {name}", { name: on[0].snippet.title })
+    : t("Encoder: SINAL ON em {n} chaves", { n: on.length });
   $$("[data-sig]").forEach((el) => {
     const sig = streamSig(state.streams.find((s) => s.id === el.dataset.sig));
     el.className = `sig ${sig.cls}`;
@@ -324,7 +336,7 @@ $("#bc-filter").addEventListener("click", (e) => {
 
 async function loadBroadcasts() {
   const el = $("#bc-list");
-  if (!state.broadcasts.length) el.innerHTML = `<div class="empty">Carregando…</div>`;
+  if (!state.broadcasts.length) el.innerHTML = `<div class="empty">${t("Carregando…")}</div>`;
   try {
     const [bcs] = await Promise.all([api("/broadcasts?status=" + state.filter), loadJobs(true)]);
     state.broadcasts = bcs;
@@ -339,7 +351,7 @@ function renderBroadcasts() {
   const list = [...state.broadcasts].sort((a, b) =>
     (state.filter === "completed" ? -1 : 1) * (new Date(a.snippet.scheduledStartTime) - new Date(b.snippet.scheduledStartTime)));
   if (!list.length) {
-    el.innerHTML = `<div class="empty">Nenhuma transmissão aqui.<br><button class="btn primary" data-action="new-broadcast">+ Nova transmissão</button></div>`;
+    el.innerHTML = `<div class="empty">${t("Nenhuma transmissão aqui.")}<br><button class="btn primary" data-action="new-broadcast">+ ${t("Nova transmissão")}</button></div>`;
     return;
   }
   const streamName = (id) => state.streams.find((s) => s.id === id)?.snippet.title;
@@ -350,28 +362,28 @@ function renderBroadcasts() {
     const onAir = ["live", "testing", "liveStarting", "testStarting"].includes(life);
     const thumb = thumbUrl(b);
     return `<div class="bc">
-      <div class="thumb" style="${thumb ? `background-image:url('${esc(thumb)}')` : ""}"><span class="pill ${esc(life)}">${esc(LIFE[life] ?? life)}</span></div>
+      <div class="thumb" style="${thumb ? `background-image:url('${esc(thumb)}')` : ""}"><span class="pill ${esc(life)}">${esc(lifeLabel(life))}</span></div>
       <div class="info">
         <div class="title" title="${esc(b.snippet.title)}">${esc(b.snippet.title)}</div>
         <div class="meta">
-          <span>🗓 <b>${fmt(b.snippet.scheduledStartTime)}</b>${b.snippet.scheduledEndTime ? ` – ${fmt(b.snippet.scheduledEndTime).split(" ").pop()}` : ""}</span>
-          <span>${esc(PRIV[b.status.privacyStatus] ?? b.status.privacyStatus)}</span>
-          <span>🔑 ${sid ? esc(streamName(sid) ?? "chave vinculada") : "nenhuma chave"}</span>
+          <span>🗓 <b>${fmt(b.snippet.scheduledStartTime)}</b>${b.snippet.scheduledEndTime ? ` – ${fmtTime(b.snippet.scheduledEndTime)}` : ""}</span>
+          <span>${esc(privLabel(b.status.privacyStatus))}</span>
+          <span>🔑 ${sid ? esc(streamName(sid) ?? t("chave vinculada")) : t("nenhuma chave")}</span>
           ${!ended ? sigHtml(sid) : ""}
         </div>
         <div class="meta meta-job">
-          ${job ? `<span class="pill ${job.state}">⏰ ${JOB[job.state]}</span><span class="small">${esc(job.message ?? "")}</span>`
-                : !ended && !onAir ? `<span class="small">Sem início automático</span>` : ""}
-          ${b.contentDetails?.enableAutoStart ? `<span class="small">auto-start do YouTube ativo</span>` : ""}
+          ${job ? `<span class="pill ${job.state}">⏰ ${jobLabel(job.state)}</span><span class="small">${esc(job.message ?? "")}</span>`
+                : !ended && !onAir ? `<span class="small">${t("Sem início automático")}</span>` : ""}
+          ${b.contentDetails?.enableAutoStart ? `<span class="small">${t("auto-start do YouTube ativo")}</span>` : ""}
         </div>
       </div>
       <div class="actions">
-        ${!ended && !onAir ? `<button class="btn small blue" data-action="start-now" data-arg="${esc(b.id)}">▶ Iniciar agora</button>` : ""}
-        ${onAir ? `<button class="btn small primary" data-action="end" data-arg="${esc(b.id)}">■ Encerrar</button>` : ""}
-        ${!ended ? `<button class="btn small" data-action="edit" data-arg="${esc(b.id)}">✎ Editar</button>` : ""}
-        ${!ended && !onAir ? `<button class="btn small" data-action="schedule" data-arg="${esc(b.id)}">⏰ ${job ? "Reagendar" : "Agendar"}</button>` : ""}
+        ${!ended && !onAir ? `<button class="btn small blue" data-action="start-now" data-arg="${esc(b.id)}">▶ ${t("Iniciar agora")}</button>` : ""}
+        ${onAir ? `<button class="btn small primary" data-action="end" data-arg="${esc(b.id)}">■ ${t("Encerrar")}</button>` : ""}
+        ${!ended ? `<button class="btn small" data-action="edit" data-arg="${esc(b.id)}">✎ ${t("Editar")}</button>` : ""}
+        ${!ended && !onAir ? `<button class="btn small" data-action="schedule" data-arg="${esc(b.id)}">⏰ ${job ? t("Reagendar") : t("Agendar")}</button>` : ""}
         <a class="btn small" href="https://www.youtube.com/watch?v=${enc(b.id)}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
-        ${!onAir ? `<button class="btn small" data-action="delete-broadcast" data-arg="${esc(b.id)}" title="Excluir">🗑</button>` : ""}
+        ${!onAir ? `<button class="btn small" data-action="delete-broadcast" data-arg="${esc(b.id)}" title="${t("Excluir")}">🗑</button>` : ""}
       </div>
     </div>`;
   }).join("");
@@ -386,23 +398,23 @@ function invalidateBroadcasts() { state.calBroadcasts = null; }
 async function startNow(id) {
   const b = findBc(id);
   const sid = b.contentDetails?.boundStreamId;
-  if (!sid) { toast("Vincule uma chave de transmissão antes (Editar).", true); return; }
+  if (!sid) { toast(t("Vincule uma chave de transmissão antes (Editar)."), true); return; }
   const sig = streamSig(state.streams.find((s) => s.id === sid));
-  const warn = sig.cls === "on" ? "O encoder está enviando sinal." : "ATENÇÃO: a chave está SEM SINAL. Ligue o encoder; o agendador espera até 10 min.";
-  if (!confirm(`Colocar "${b.snippet.title}" no ar agora?\n\n${warn}`)) return;
-  await act(() => api(`/broadcasts/${enc(id)}/start-now`, { method: "POST" }), "Início solicitado — acompanhe em Agendamentos");
+  const warn = sig.cls === "on" ? t("O encoder está enviando sinal.") : t("ATENÇÃO: a chave está SEM SINAL. Ligue o encoder; o agendador espera até 10 min.");
+  if (!confirm(t('Colocar "{title}" no ar agora?', { title: b.snippet.title }) + `\n\n${warn}`)) return;
+  await act(() => api(`/broadcasts/${enc(id)}/start-now`, { method: "POST" }), t("Início solicitado — acompanhe em Agendamentos"));
   setTimeout(loadBroadcasts, 1500);
 }
 
 async function endBroadcast(id) {
-  if (!confirm(`Encerrar "${findBc(id).snippet.title}"? Isso não pode ser desfeito.`)) return;
-  await act(() => api(`/broadcasts/${enc(id)}/end`, { method: "POST" }), "Transmissão encerrada");
+  if (!confirm(t('Encerrar "{title}"? Isso não pode ser desfeito.', { title: findBc(id).snippet.title }))) return;
+  await act(() => api(`/broadcasts/${enc(id)}/end`, { method: "POST" }), t("Transmissão encerrada"));
   invalidateBroadcasts(); loadBroadcasts();
 }
 
 async function deleteBroadcast(id) {
-  if (!confirm(`Excluir "${findBc(id).snippet.title}" do YouTube?`)) return;
-  await act(() => api(`/broadcasts/${enc(id)}`, { method: "DELETE" }), "Transmissão excluída");
+  if (!confirm(t('Excluir "{title}" do YouTube?', { title: findBc(id).snippet.title }))) return;
+  await act(() => api(`/broadcasts/${enc(id)}`, { method: "DELETE" }), t("Transmissão excluída"));
   invalidateBroadcasts(); loadBroadcasts();
 }
 
@@ -421,7 +433,7 @@ function openSchedule(id) {
     await act(() => api("/jobs", { method: "POST", body: {
       broadcast_id: id, start_at: start?.toISOString(), end_at: end?.toISOString() ?? null,
       auto_stop: f.auto_stop.checked, wait_minutes: +f.wait_minutes.value,
-    } }), "Agendamento salvo");
+    } }), t("Agendamento salvo"));
     loadBroadcasts();
   };
   dlg.showModal();
@@ -430,8 +442,14 @@ function openSchedule(id) {
 // =====================================================================
 // Calendário
 // =====================================================================
-const MONTHS = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
-const DOW = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+// Nomes de meses e dias no idioma ativo (preenchidos por i18nReady, ver i18n.js).
+const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+const monthTitle = (year, month) => cap(new Date(year, month, 1).toLocaleDateString(LOCALE, { month: "long", year: "numeric" }));
+let DOW = [];
+function buildCalendarNames() {
+  // 2023-01-01 foi um domingo.
+  DOW = Array.from({ length: 7 }, (_, i) => cap(new Date(2023, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: "short" }).replace(".", "")));
+}
 
 function monthCells(year, month) {
   const first = new Date(year, month, 1);
@@ -463,7 +481,7 @@ async function loadCalendar(force = false) {
 
 function renderBigCalendar() {
   const { year, month } = state.cal;
-  $("#cal-month").textContent = `${MONTHS[month][0].toUpperCase()}${MONTHS[month].slice(1)} de ${year}`;
+  $("#cal-month").textContent = monthTitle(year, month);
   const today = dateKey(officialNow());
   const evs = eventsByDay(state.calBroadcasts);
   $("#cal-big").innerHTML = `<div class="cal">${DOW.map((d) => `<div class="dow">${d}</div>`).join("")}${monthCells(year, month).map((d) => {
@@ -473,7 +491,7 @@ function renderBigCalendar() {
       <div class="day-head"><span class="n">${d.getDate()}</span><span class="add">+</span></div>
       ${(evs[k] || []).map((b) => {
         const life = b.status.lifeCycleStatus, job = activeJobFor(b.id);
-        return `<div class="ev ${esc(life)}" data-id="${esc(b.id)}" title="${esc(b.snippet.title)} — ${esc(LIFE[life] ?? life)}">
+        return `<div class="ev ${esc(life)}" data-id="${esc(b.id)}" title="${esc(b.snippet.title)} — ${esc(lifeLabel(life))}">
           <span class="t">${timeKey(new Date(b.snippet.scheduledStartTime))}</span>${job ? "⏰ " : ""}${esc(b.snippet.title)}</div>`;
       }).join("")}
     </div>`;
@@ -490,7 +508,7 @@ $("#cal-big").addEventListener("click", (e) => {
   }
   const day = e.target.closest(".day");
   if (!day) return;
-  if (day.classList.contains("past")) { toast("Não é possível agendar em uma data passada", true); return; }
+  if (day.classList.contains("past")) { toast(t("Não é possível agendar em uma data passada"), true); return; }
   openEditor(null, { date: day.dataset.date });
 });
 $("#cal-prev").onclick = () => { shiftMonth(state.cal, -1); renderBigCalendar(); };
@@ -513,8 +531,8 @@ function openEditor(b, preset = {}) {
   state.pendingThumb = null;
   ed.reset();
 
-  $("#ed-heading").textContent = b ? "Editar transmissão" : "Nova transmissão";
-  $("#ed-submit").textContent = b ? "Salvar alterações" : "Criar transmissão";
+  $("#ed-heading").textContent = b ? t("Editar transmissão") : t("Nova transmissão");
+  $("#ed-submit").textContent = b ? t("Salvar alterações") : t("Criar transmissão");
 
   if (b) {
     const s = b.snippet, cd = b.contentDetails || {}, job = activeJobFor(b.id);
@@ -532,7 +550,7 @@ function openEditor(b, preset = {}) {
     ed.schedule_start.checked = !!job;
     ed.schedule_stop.checked = !!job?.auto_stop;
     ed.wait_minutes.value = job?.wait_minutes ?? 15;
-    $("#ed-job-state").innerHTML = job ? `Agendador: <span class="pill ${job.state}">${JOB[job.state]}</span> ${esc(job.message ?? "")}` : "";
+    $("#ed-job-state").innerHTML = job ? `${t("Agendador:")} <span class="pill ${job.state}">${jobLabel(job.state)}</span> ${esc(job.message ?? "")}` : "";
     state.edKey = state.edKeyOriginal = cd.boundStreamId || "";
     setThumbPreview(thumbUrl(b));
   } else {
@@ -567,7 +585,7 @@ function renderMini() {
   const evs = eventsByDay(state.calBroadcasts || state.broadcasts);
   $("#ed-mini").innerHTML = `
     <div class="cal-head"><button type="button" class="btn small" data-m="-1">‹</button>
-      <div class="month">${MONTHS[month]} ${year}</div><button type="button" class="btn small" data-m="1">›</button></div>
+      <div class="month">${monthTitle(year, month)}</div><button type="button" class="btn small" data-m="1">›</button></div>
     <div class="cal">${DOW.map((d) => `<div class="dow">${d[0]}</div>`).join("")}${monthCells(year, month).map((d) => {
       const k = dateKey(d);
       const cls = ["day", d.getMonth() !== month && "other", k === today && "today", k < today && "past", k === sel && "sel", evs[k] && "has"].filter(Boolean).join(" ");
@@ -580,7 +598,7 @@ $("#ed-mini").addEventListener("click", (e) => {
   if (m) { shiftMonth(state.mini, +m.dataset.m); renderMini(); return; }
   const day = e.target.closest(".day");
   if (!day) return;
-  if (day.classList.contains("past") && !state.editing) { toast("Data no passado", true); return; }
+  if (day.classList.contains("past") && !state.editing) { toast(t("Data no passado"), true); return; }
   setStartDate(day.dataset.date);
 });
 
@@ -613,7 +631,7 @@ $("#ed-quick-time").addEventListener("click", (e) => {
 });
 $("#ed-quick-dur").insertAdjacentHTML("beforeend", [[30, "30 min"], [60, "1 h"], [90, "1h30"], [120, "2 h"], [180, "3 h"], [240, "4 h"]]
   .map(([m, l]) => `<button type="button" class="btn small" data-d="${m}">${l}</button>`).join("")
-  + `<button type="button" class="btn small ghost" data-d="clear">sem término</button>`);
+  + `<button type="button" class="btn small ghost" data-d="clear">${t("sem término")}</button>`);
 $("#ed-quick-dur").addEventListener("click", (e) => {
   const d = e.target.dataset.d; if (!d) return;
   if (d === "clear") { ed.end_date.value = ""; ed.end_time.value = ""; ed.schedule_stop.checked = false; updateWhenSummary(); }
@@ -629,13 +647,13 @@ function updateWhenSummary() {
   let txt = `▶ ${fmtLong(start)}`;
   if (end) {
     const mins = Math.round((end - start) / 60000);
-    txt += mins > 0 ? ` · duração ${Math.floor(mins / 60)}h${pad(mins % 60)}` : " · ⚠ término antes do início";
+    txt += mins > 0 ? " · " + t("duração {d}", { d: `${Math.floor(mins / 60)}h${pad(mins % 60)}` }) : " · ⚠ " + t("término antes do início");
   }
   const diff = start - officialNow();
-  if (diff < 0 && !state.editing) txt += " · ⚠ horário no passado";
+  if (diff < 0 && !state.editing) txt += " · ⚠ " + t("horário no passado");
   else if (diff > 0) {
     const h = Math.floor(diff / 3600000), d = Math.floor(h / 24);
-    txt += ` · começa em ${d ? `${d}d ${h % 24}h` : h ? `${h}h ${Math.floor(diff / 60000) % 60}min` : `${Math.ceil(diff / 60000)} min`}`;
+    txt += " · " + t("começa em {x}", { x: d ? `${d}d ${h % 24}h` : h ? `${h}h ${Math.floor(diff / 60000) % 60}min` : `${Math.ceil(diff / 60000)} min` });
   }
   el.textContent = txt;
 }
@@ -654,10 +672,10 @@ function renderEditorKeys() {
       const sig = streamSig(s);
       return { id: s.id, html: `<span class="name"><b>${esc(s.snippet.title)}</b> <span class="muted small">${esc(s.cdn?.ingestionType ?? "")}</span></span><span class="sig ${sig.cls}">${sig.text}</span>` };
     }),
-    { id: "__new__", html: `<span class="name">+ Criar uma chave nova para esta transmissão</span>` },
-    { id: "", html: `<span class="name muted">Nenhuma (vincular depois)</span>` },
+    { id: "__new__", html: `<span class="name">+ ${t("Criar uma chave nova para esta transmissão")}</span>` },
+    { id: "", html: `<span class="name muted">${t("Nenhuma (vincular depois)")}</span>` },
   ];
-  $("#ed-keys").innerHTML = (!state.streamsAt ? `<div class="muted small">Detectando chaves…</div>` : "") + opts.map((o) =>
+  $("#ed-keys").innerHTML = (!state.streamsAt ? `<div class="muted small">${t("Detectando chaves…")}</div>` : "") + opts.map((o) =>
     `<label class="keyopt ${o.id === state.edKey ? "sel" : ""}"><input type="radio" name="key" value="${esc(o.id)}" ${o.id === state.edKey ? "checked" : ""}>${o.html}</label>`).join("");
 }
 $("#ed-keys").addEventListener("change", (e) => { state.edKey = e.target.value; state.edKeyTouched = true; renderEditorKeys(); });
@@ -669,8 +687,8 @@ function setThumbPreview(url) {
   thumbDrop.classList.toggle("has", !!url);
 }
 function pickThumb(file) {
-  if (!file.type.startsWith("image/")) { toast("Escolha um arquivo de imagem (JPG ou PNG)", true); return; }
-  if (file.size > 25 * 1024 * 1024) { toast("Imagem muito grande (máx. 25 MB)", true); return; }
+  if (!file.type.startsWith("image/")) { toast(t("Escolha um arquivo de imagem (JPG ou PNG)"), true); return; }
+  if (file.size > 25 * 1024 * 1024) { toast(t("Imagem muito grande (máx. 25 MB)"), true); return; }
   state.pendingThumb = file;
   setThumbPreview(URL.createObjectURL(file));
 }
@@ -685,7 +703,7 @@ thumbDrop.addEventListener("drop", (e) => {
 $("#ed-thumb-clear").addEventListener("click", () => {
   state.pendingThumb = null;
   setThumbPreview(state.editing ? thumbUrl(state.editing) : "");
-  if (state.editing) toast("Seleção desfeita. (O YouTube não permite remover a miniatura, só substituir.)");
+  if (state.editing) toast(t("Seleção desfeita. (O YouTube não permite remover a miniatura, só substituir.)"));
 });
 
 async function uploadThumb(id) {
@@ -693,8 +711,8 @@ async function uploadThumb(id) {
   try {
     await api(`/broadcasts/${enc(id)}/thumbnail`, { method: "POST", body: fd });
     state.thumbBust[id] = Date.now();
-    toast("Foto enviada");
-  } catch (e) { toast("Foto não enviada: " + e.message, true); }
+    toast(t("Foto enviada"));
+  } catch (e) { toast(t("Foto não enviada: {error}", { error: e.message }), true); }
 }
 
 // ---- salvar
@@ -702,13 +720,13 @@ ed.addEventListener("submit", async (e) => {
   e.preventDefault();
   const start = partsDate(ed.start_date.value, ed.start_time.value);
   const end = partsDate(ed.end_date.value, ed.end_time.value);
-  if (!start) { toast("Informe data e hora de início", true); return; }
-  if ((ed.end_date.value || ed.end_time.value) && !end) { toast("Preencha data e hora do término (ou limpe os dois)", true); return; }
-  if (end && end <= start) { toast("O término deve ser depois do início", true); return; }
-  if (ed.schedule_stop.checked && !end) { toast("Para encerrar automaticamente, defina o término", true); return; }
+  if (!start) { toast(t("Informe data e hora de início"), true); return; }
+  if ((ed.end_date.value || ed.end_time.value) && !end) { toast(t("Preencha data e hora do término (ou limpe os dois)"), true); return; }
+  if (end && end <= start) { toast(t("O término deve ser depois do início"), true); return; }
+  if (ed.schedule_stop.checked && !end) { toast(t("Para encerrar automaticamente, defina o término"), true); return; }
 
   const b = state.editing;
-  if (!b && start < new Date(officialNow().getTime() - 60000)) { toast("O horário de início já passou (pela hora oficial)", true); return; }
+  if (!b && start < new Date(officialNow().getTime() - 60000)) { toast(t("O horário de início já passou (pela hora oficial)"), true); return; }
 
   const common = {
     title: ed.title.value.trim(), description: ed.description.value,
@@ -728,7 +746,7 @@ ed.addEventListener("submit", async (e) => {
         stream_id: state.edKey && state.edKey !== "__new__" ? state.edKey : null,
         create_stream: state.edKey === "__new__",
         schedule_start: ed.schedule_start.checked,
-      } }), "Transmissão criada");
+      } }), t("Transmissão criada"));
       id = res.broadcast.id;
     } else {
       const job = activeJobFor(b.id);
@@ -739,7 +757,7 @@ ed.addEventListener("submit", async (e) => {
         else body.stream_id = state.edKey;
       }
       if (!running && (ed.schedule_start.checked || job)) body.schedule_start = ed.schedule_start.checked;
-      res = await act(() => api(`/broadcasts/${enc(b.id)}`, { method: "PATCH", body }), "Transmissão atualizada");
+      res = await act(() => api(`/broadcasts/${enc(b.id)}`, { method: "PATCH", body }), t("Transmissão atualizada"));
       id = b.id;
     }
     res.warnings?.forEach((w) => toast(w, true));
@@ -755,9 +773,9 @@ ed.addEventListener("submit", async (e) => {
 // =====================================================================
 function renderStreams() {
   const grid = $("#streams-grid");
-  $("#streams-updated").textContent = state.streamsAt ? `verificado às ${state.streamsAt.toLocaleTimeString("pt-BR")} · atualiza a cada 20 s` : "";
-  if (!state.streamsAt) { grid.innerHTML = `<div class="empty">Detectando chaves…</div>`; return; }
-  if (!state.streams.length) { grid.innerHTML = `<div class="empty">Nenhuma chave de transmissão. Crie uma acima.</div>`; return; }
+  $("#streams-updated").textContent = state.streamsAt ? t("verificado às {time} · atualiza a cada 20 s", { time: state.streamsAt.toLocaleTimeString(LOCALE) }) : "";
+  if (!state.streamsAt) { grid.innerHTML = `<div class="empty">${t("Detectando chaves…")}</div>`; return; }
+  if (!state.streams.length) { grid.innerHTML = `<div class="empty">${t("Nenhuma chave de transmissão. Crie uma acima.")}</div>`; return; }
   const usedBy = (id) => [...(state.calBroadcasts || []), ...state.broadcasts]
     .filter((b, i, arr) => b.contentDetails?.boundStreamId === id && !["complete", "revoked"].includes(b.status.lifeCycleStatus)
       && arr.findIndex((x) => x.id === b.id) === i);
@@ -766,19 +784,19 @@ function renderStreams() {
     const uses = usedBy(s.id);
     return `<div class="stream ${sig.cls === "on" ? "on" : ""}">
       <div class="top"><span class="name" title="${esc(s.snippet.title)}">${esc(s.snippet.title)}</span><span class="sig big-sig ${sig.cls}">${sig.text}</span></div>
-      <div class="muted small">${esc((s.cdn?.ingestionType ?? "").toUpperCase())} · ${s.contentDetails?.isReusable ? "reutilizável" : "uso único"}
-        ${health?.status && s.status.streamStatus === "active" ? ` · saúde: <b>${esc(health.status)}</b>` : ""}
+      <div class="muted small">${esc((s.cdn?.ingestionType ?? "").toUpperCase())} · ${s.contentDetails?.isReusable ? t("reutilizável") : t("uso único")}
+        ${health?.status && s.status.streamStatus === "active" ? ` · ${t("saúde:")} <b>${esc(health.status)}</b>` : ""}
         ${health?.configurationIssues?.length ? `<br>⚠ ${esc(health.configurationIssues[0].description ?? health.configurationIssues[0].type)}` : ""}</div>
       <div class="kv">
-        <span class="muted">Servidor</span><span class="key">${esc(addrText(s.id, ing.ingestionAddress))}</span>
+        <span class="muted">${t("Servidor")}</span><span class="key">${esc(addrText(s.id, ing.ingestionAddress))}</span>
         ${addrCopyBtn(s.id, ing.ingestionAddress)}
-        ${ing.backupIngestionAddress ? `<span class="muted">Backup</span><span class="key">${esc(addrText(s.id, ing.backupIngestionAddress))}</span>
+        ${ing.backupIngestionAddress ? `<span class="muted">${t("Backup")}</span><span class="key">${esc(addrText(s.id, ing.backupIngestionAddress))}</span>
         ${addrCopyBtn(s.id, ing.backupIngestionAddress)}` : ""}
-        <span class="muted">Chave</span><span class="key" data-key-for="${esc(s.id)}">${state.shownKeys.has(s.id) && state.keys.has(s.id) ? esc(state.keys.get(s.id)) : "••••••••••••••"}</span>
-        <span class="kv-btns"><button class="btn small" data-key-toggle="${esc(s.id)}">${state.shownKeys.has(s.id) ? "ocultar" : "mostrar"}</button><button class="btn small" data-key-copy="${esc(s.id)}">copiar</button></span>
+        <span class="muted">${t("Chave")}</span><span class="key" data-key-for="${esc(s.id)}">${state.shownKeys.has(s.id) && state.keys.has(s.id) ? esc(state.keys.get(s.id)) : "••••••••••••••"}</span>
+        <span class="kv-btns"><button class="btn small" data-key-toggle="${esc(s.id)}">${state.shownKeys.has(s.id) ? t("ocultar") : t("mostrar")}</button><button class="btn small" data-key-copy="${esc(s.id)}">${t("copiar")}</button></span>
       </div>
-      <div class="muted small">${uses.length ? `Usada por: ${uses.map((b) => esc(b.snippet.title)).join(", ")}` : "Não vinculada a transmissões agendadas"}</div>
-      <div class="stream-foot"><button class="btn small" data-action="delete-stream" data-arg="${esc(s.id)}">🗑 Apagar chave</button></div>
+      <div class="muted small">${uses.length ? t("Usada por: {list}", { list: uses.map((b) => esc(b.snippet.title)).join(", ") }) : t("Não vinculada a transmissões agendadas")}</div>
+      <div class="stream-foot"><button class="btn small" data-action="delete-stream" data-arg="${esc(s.id)}">🗑 ${t("Apagar chave")}</button></div>
     </div>`;
   }).join("");
 }
@@ -798,31 +816,31 @@ function addrText(id, addr) {
 }
 function addrCopyBtn(id, addr) {
   if (addr && addr.includes(KEY_MARK))
-    return `<button class="btn small" data-addr-copy="${esc(id)}" data-addr="${esc(addr)}">copiar</button>`;
-  return `<button class="btn small" data-copy="${esc(addr ?? "")}">copiar</button>`;
+    return `<button class="btn small" data-addr-copy="${esc(id)}" data-addr="${esc(addr)}">${t("copiar")}</button>`;
+  return `<button class="btn small" data-copy="${esc(addr ?? "")}">${t("copiar")}</button>`;
 }
 
 $("#streams-grid").addEventListener("click", async (e) => {
   const c = e.target.closest("[data-copy]");
-  if (c) { await navigator.clipboard.writeText(c.dataset.copy); toast("Copiado"); return; }
+  if (c) { await navigator.clipboard.writeText(c.dataset.copy); toast(t("Copiado")); return; }
   const ac = e.target.closest("[data-addr-copy]");
   if (ac) {
     try {
       const key = await streamKey(ac.dataset.addrCopy);
       await navigator.clipboard.writeText(ac.dataset.addr.split(KEY_MARK).join(key));
-      toast("Endereço copiado (contém a chave)");
+      toast(t("Endereço copiado (contém a chave)"));
     } catch (err) { toast(err.message, true); }
     return;
   }
   const kc = e.target.closest("[data-key-copy]");
   if (kc) {
-    try { await navigator.clipboard.writeText(await streamKey(kc.dataset.keyCopy)); toast("Chave copiada"); }
+    try { await navigator.clipboard.writeText(await streamKey(kc.dataset.keyCopy)); toast(t("Chave copiada")); }
     catch (err) { toast(err.message, true); }
     return;
   }
-  const t = e.target.closest("[data-key-toggle]");
-  if (t) {
-    const id = t.dataset.keyToggle;
+  const tg = e.target.closest("[data-key-toggle]");
+  if (tg) {
+    const id = tg.dataset.keyToggle;
     if (state.shownKeys.has(id)) state.shownKeys.delete(id);
     else {
       try { await streamKey(id); state.shownKeys.add(id); } catch (err) { toast(err.message, true); return; }
@@ -833,17 +851,17 @@ $("#streams-grid").addEventListener("click", async (e) => {
 
 async function createStream() {
   const title = $("#new-stream-title").value.trim();
-  if (!title) { toast("Informe um nome para a chave", true); $("#new-stream-title").focus(); return; }
-  await act(() => api("/streams", { method: "POST", body: { title, ingestion_type: $("#new-stream-type").value } }), "Chave criada");
+  if (!title) { toast(t("Informe um nome para a chave"), true); $("#new-stream-title").focus(); return; }
+  await act(() => api("/streams", { method: "POST", body: { title, ingestion_type: $("#new-stream-type").value } }), t("Chave criada"));
   $("#new-stream-title").value = "";
   refreshSignal();
 }
 
 async function deleteStream(id) {
   const s = state.streams.find((x) => x.id === id);
-  if (s?.status?.streamStatus === "active" && !confirm("Esta chave está RECEBENDO SINAL agora. Apagar mesmo assim?")) return;
-  if (!confirm(`Apagar a chave "${s?.snippet.title}"? Encoders configurados com ela deixarão de funcionar.`)) return;
-  await act(() => api(`/streams/${enc(id)}`, { method: "DELETE" }), "Chave apagada");
+  if (s?.status?.streamStatus === "active" && !confirm(t("Esta chave está RECEBENDO SINAL agora. Apagar mesmo assim?"))) return;
+  if (!confirm(t('Apagar a chave "{name}"? Encoders configurados com ela deixarão de funcionar.', { name: s?.snippet.title }))) return;
+  await act(() => api(`/streams/${enc(id)}`, { method: "DELETE" }), t("Chave apagada"));
   state.keys.delete(id); state.shownKeys.delete(id);
   refreshSignal();
 }
@@ -854,31 +872,31 @@ async function deleteStream(id) {
 async function loadJobs(silent = false) {
   try { state.jobs = await api("/jobs"); } catch (e) { if (!silent) toast(e.message, true); return; }
   const el = $("#jobs-table");
-  if (!state.jobs.length) { el.innerHTML = `<div class="empty">Nenhum agendamento.</div>`; return; }
-  el.innerHTML = `<table><thead><tr><th>Transmissão</th><th>Início</th><th>Término</th><th>Estado</th><th>Detalhe</th><th></th></tr></thead><tbody>
+  if (!state.jobs.length) { el.innerHTML = `<div class="empty">${t("Nenhum agendamento.")}</div>`; return; }
+  el.innerHTML = `<table><thead><tr><th>${t("Transmissão")}</th><th>${t("Início")}</th><th>${t("Término")}</th><th>${t("Estado")}</th><th>${t("Detalhe")}</th><th></th></tr></thead><tbody>
     ${state.jobs.map((j) => `<tr>
       <td><b>${esc(j.title)}</b></td>
-      <td>${fmt(j.start_at)}<br><span class="muted small">espera ${j.wait_minutes} min</span></td>
-      <td>${fmt(j.end_at)}${j.auto_stop ? `<br><span class="muted small">encerra automaticamente</span>` : ""}</td>
-      <td><span class="pill ${j.state}">${JOB[j.state] ?? j.state}</span></td>
+      <td>${fmt(j.start_at)}<br><span class="muted small">${t("espera {n} min", { n: j.wait_minutes })}</span></td>
+      <td>${fmt(j.end_at)}${j.auto_stop ? `<br><span class="muted small">${t("encerra automaticamente")}</span>` : ""}</td>
+      <td><span class="pill ${j.state}">${jobLabel(j.state)}</span></td>
       <td class="small">${esc(j.message)}</td>
-      <td>${ACTIVE_JOB.includes(j.state) ? `<button class="btn small" data-action="cancel-job" data-arg="${Number(j.id)}">Cancelar</button>` : ""}</td>
+      <td>${ACTIVE_JOB.includes(j.state) ? `<button class="btn small" data-action="cancel-job" data-arg="${Number(j.id)}">${t("Cancelar")}</button>` : ""}</td>
     </tr>`).join("")}</tbody></table>`;
 }
 
 async function cancelJob(id) {
-  if (!confirm("Cancelar este agendamento? A transmissão no YouTube não é alterada.")) return;
-  await act(() => api(`/jobs/${Number(id)}`, { method: "DELETE" }), "Agendamento cancelado");
+  if (!confirm(t("Cancelar este agendamento? A transmissão no YouTube não é alterada."))) return;
+  await act(() => api(`/jobs/${Number(id)}`, { method: "DELETE" }), t("Agendamento cancelado"));
   loadJobs();
 }
 
 async function loadEvents() {
   const evs = await api("/events").catch((e) => { toast(e.message, true); return []; });
   $("#events-table").innerHTML = evs.length
-    ? `<table><thead><tr><th class="col-when">Quando</th><th>Mensagem</th></tr></thead><tbody>
-      ${evs.map((e) => `<tr class="log-row ${esc(e.level)}"><td>${new Date(e.ts).toLocaleString("pt-BR")}</td><td class="selectable">${esc(e.message)}</td></tr>`).join("")}
+    ? `<table><thead><tr><th class="col-when">${t("Quando")}</th><th>${t("Mensagem")}</th></tr></thead><tbody>
+      ${evs.map((e) => `<tr class="log-row ${esc(e.level)}"><td>${new Date(e.ts).toLocaleString(LOCALE)}</td><td class="selectable">${esc(e.message)}</td></tr>`).join("")}
       </tbody></table>`
-    : `<div class="empty">Sem eventos.</div>`;
+    : `<div class="empty">${t("Sem eventos.")}</div>`;
 }
 
 setInterval(() => {
@@ -897,33 +915,43 @@ async function renderSettings() {
     api("/app").catch(() => ({})), api("/app/autostart").catch(() => ({ supported: false })), api("/time").catch(() => null),
   ]);
   const a = state.auth || {};
+  const osName = auto.os_name || t("sistema");
+  const langs = info.languages ?? { "pt-BR": "Português (Brasil)", en: "English", es: "Español" };
   $("#settings-body").innerHTML = `
     <div class="card setting">
-      <div class="txt"><h3>Conta do YouTube</h3>
-        <div class="muted">${a.authenticated ? `Conectado ao canal <b>${esc(a.channel?.title ?? "")}</b>` : "Não conectado"}</div></div>
-      ${a.authenticated ? `<button class="btn" data-action="logout">Desconectar</button>` : `<button class="btn primary" data-action="goto-setup">Conectar</button>`}
+      <div class="txt"><h3>${t("Conta do YouTube")}</h3>
+        <div class="muted">${a.authenticated ? t("Conectado ao canal {name}", { name: `<b>${esc(a.channel?.title ?? "")}</b>` }) : t("Não conectado")}</div></div>
+      ${a.authenticated ? `<button class="btn" data-action="logout">${t("Desconectar")}</button>` : `<button class="btn primary" data-action="goto-setup">${t("Conectar")}</button>`}
     </div>
     <div class="card setting">
-      <div class="txt"><h3>Iniciar com o ${esc(auto.os_name || "sistema")}</h3>
-        <div class="muted">Abre o app minimizado na bandeja ao ligar o computador, para que os agendamentos sempre rodem.</div></div>
-      ${auto.supported ? `<label class="switch"><input type="checkbox" id="autostart" ${auto.enabled ? "checked" : ""}><span></span></label>` : `<span class="muted">indisponível</span>`}
+      <div class="txt"><h3>${t("Idioma")}</h3>
+        <div class="muted">${t("Idioma da interface, das mensagens do agendador e da bandeja.")}</div></div>
+      <select id="language" aria-label="${t("Idioma")}">${Object.entries(langs).map(([code, name]) => `<option value="${esc(code)}" ${code === LANG ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>
     </div>
     <div class="card setting">
-      <div class="txt"><h3>Hora oficial</h3>
-        <div class="muted">${time?.synced ? `Sincronizada via ${esc(time.source)} · desvio do relógio do PC: ${time.offset_seconds >= 0 ? "+" : ""}${time.offset_seconds} s · última sincronização ${fmt(time.synced_at)}`
-          : "Não sincronizada (detalhes no Log)"}</div></div>
-      <button class="btn" data-action="sync-time">Sincronizar agora</button>
+      <div class="txt"><h3>${t("Iniciar com o {os}", { os: esc(osName) })}</h3>
+        <div class="muted">${t("Abre o app minimizado na bandeja ao ligar o computador, para que os agendamentos sempre rodem.")}</div></div>
+      ${auto.supported ? `<label class="switch"><input type="checkbox" id="autostart" ${auto.enabled ? "checked" : ""}><span></span></label>` : `<span class="muted">${t("indisponível")}</span>`}
     </div>
     <div class="card setting">
-      <div class="txt"><h3>Credenciais do Google Cloud</h3><div class="muted small selectable">${esc(a.client_secret_path ?? "")}</div></div>
-      <button class="btn" data-action="replace-secret">Importar outro arquivo</button>
+      <div class="txt"><h3>${t("Hora oficial")}</h3>
+        <div class="muted">${time?.synced ? t("Sincronizada via {src} · desvio do relógio do PC: {off} s · última sincronização {when}", { src: esc(time.source), off: `${time.offset_seconds >= 0 ? "+" : ""}${time.offset_seconds}`, when: fmt(time.synced_at) })
+          : t("Não sincronizada (detalhes no Log)")}</div></div>
+      <button class="btn" data-action="sync-time">${t("Sincronizar agora")}</button>
+    </div>
+    <div class="card setting">
+      <div class="txt"><h3>${t("Credenciais do Google Cloud")}</h3><div class="muted small selectable">${esc(a.client_secret_path ?? "")}</div></div>
+      <button class="btn" data-action="replace-secret">${t("Importar outro arquivo")}</button>
       <input type="file" id="secret-file" accept=".json,application/json" hidden>
     </div>
-    <div class="card"><h3>Sobre</h3><div class="muted small selectable">${esc(info.name ?? "Stream Scheduler")} ${esc(info.version ?? "")}<br>Dados: ${esc(info.data_dir ?? "")}<br>Licença GPL-3.0 · sem telemetria: nada é enviado ao desenvolvedor.</div>${LEGAL}</div>`;
+    <div class="card"><h3>${t("Sobre")}</h3><div class="muted small selectable">${esc(info.name ?? "Stream Scheduler")} ${esc(info.version ?? "")}<br>${t("Dados:")} ${esc(info.data_dir ?? "")}<br>${t("Licença GPL-3.0 · sem telemetria: nada é enviado ao desenvolvedor.")}</div>${legalHtml()}</div>`;
   $("#autostart")?.addEventListener("change", async (e) => {
-    const osName = auto.os_name || "sistema";
-    try { await act(() => api("/app/autostart", { method: "PUT", body: { enabled: e.target.checked } }), e.target.checked ? `Vai iniciar com o ${osName}` : `Não vai mais iniciar com o ${osName}`); }
+    try { await act(() => api("/app/autostart", { method: "PUT", body: { enabled: e.target.checked } }), e.target.checked ? t("Vai iniciar com o {os}", { os: osName }) : t("Não vai mais iniciar com o {os}", { os: osName })); }
     catch { e.target.checked = !e.target.checked; }
+  });
+  $("#language").addEventListener("change", async (e) => {
+    try { await api("/app/language", { method: "PUT", body: { language: e.target.value } }); location.reload(); }
+    catch { e.target.value = LANG; }
   });
 }
 
@@ -966,7 +994,10 @@ document.addEventListener("click", (e) => {
 // Início
 // =====================================================================
 (async () => {
+  const info = await api("/app").catch(() => ({}));
+  i18nReady(info.language);
+  buildCalendarNames();
+  if (info.version) $("#app-version").textContent = `v${info.version}`;
   loadTime();
-  api("/app").then((i) => { $("#app-version").textContent = `v${i.version}`; }).catch(() => {});
-  try { await refreshAuth(); } catch (e) { toast("Falha ao falar com o servidor local: " + e.message, true); }
+  try { await refreshAuth(); } catch (e) { toast(t("Falha ao falar com o servidor local: {error}", { error: e.message }), true); }
 })();

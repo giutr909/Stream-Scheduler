@@ -24,6 +24,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from . import config
 from .errors import UserError
+from . import i18n
+from .i18n import tr
 from .imaging import prepare_thumbnail
 from .scheduler import Scheduler
 from .security import SecurityMiddleware, restrict_file_to_owner
@@ -51,11 +53,12 @@ def _log_clock() -> None:
     st = clock.status()
     if st["synced"]:
         level = "warning" if abs(st["offset_seconds"]) > 2 else "info"
-        store.log(None, level, f"Hora oficial obtida via {st['source']}: relógio do PC com desvio de "
-                               f"{st['offset_seconds']:+.3f} s (corrigido automaticamente)")
+        store.log(None, level, tr("Hora oficial obtida via {source}: relógio do PC com desvio de {offset} s "
+                                  "(corrigido automaticamente)", source=st["source"],
+                                  offset=f"{st['offset_seconds']:+.3f}"))
     else:
-        store.log(None, "error", "Não foi possível obter a hora oficial pela internet; "
-                                 "usando o relógio do PC até a próxima tentativa")
+        store.log(None, "error", tr("Não foi possível obter a hora oficial pela internet; "
+                                    "usando o relógio do PC até a próxima tentativa"))
 
 
 @asynccontextmanager
@@ -63,7 +66,7 @@ async def lifespan(_app: FastAPI):
     await asyncio.to_thread(clock.start)  # sincroniza antes de agendar qualquer coisa
     _log_clock()
     scheduler.start()
-    store.log(None, "info", "Agendador iniciado")
+    store.log(None, "info", tr("Agendador iniciado"))
     yield
     scheduler.stop()
     clock.stop()
@@ -131,9 +134,9 @@ class BroadcastIn(StrictModel):
     @model_validator(mode="after")
     def _check(self):
         if self.scheduled_end and to_utc(self.scheduled_end) <= to_utc(self.scheduled_start):
-            raise ValueError("O término deve ser depois do início")
+            raise ValueError(tr("O término deve ser depois do início"))
         if self.schedule_stop and not self.scheduled_end:
-            raise ValueError("Encerramento automático exige horário de término")
+            raise ValueError(tr("Encerramento automático exige horário de término"))
         return self
 
 
@@ -175,6 +178,10 @@ class AutostartIn(StrictModel):
     enabled: bool
 
 
+class LanguageIn(StrictModel):
+    language: Literal["pt-BR", "en", "es"]
+
+
 # --------------------------------------------------------------- helpers
 def _replace_jobs(broadcast_id: str, reason: str) -> None:
     for job in store.active_jobs_for(broadcast_id):
@@ -182,18 +189,18 @@ def _replace_jobs(broadcast_id: str, reason: str) -> None:
 
 
 def _schedule(broadcast_id, title, start, end, auto_stop, wait_minutes) -> dict:
-    _replace_jobs(broadcast_id, "Substituído por novo agendamento")
+    _replace_jobs(broadcast_id, tr("Substituído por novo agendamento"))
     job = store.add_job(broadcast_id, title, start, end, auto_stop, wait_minutes)
-    store.log(job["id"], "info", f"[{title}] Início automático agendado")
+    store.log(job["id"], "info", f"[{title}] " + tr("Início automático agendado"))
     scheduler.wake()
     return job
 
 
 def _bind_stream(broadcast_id: str, title: str, stream_id: str | None, create: bool) -> str | None:
     if create:
-        s = yt.create_stream(f"{title} - chave")
+        s = yt.create_stream(tr("{title} - chave", title=title))
         stream_id = s["id"]
-        store.log(None, "info", f"Chave de transmissão criada: {s['snippet']['title']}")
+        store.log(None, "info", tr("Chave de transmissão criada: {name}", name=s["snippet"]["title"]))
     yt.bind(broadcast_id, stream_id or None)
     return stream_id
 
@@ -224,8 +231,8 @@ def _strip_stream_key(stream: dict) -> dict:
 async def _read_limited(file: UploadFile, limit: int, what: str) -> bytes:
     data = await file.read(limit + 1)
     if len(data) > limit:
-        raise UserError(f"{what} grande demais (máx. {limit // 1024 // 1024 or limit // 1024} "
-                        f"{'MB' if limit >= 1024 * 1024 else 'KB'})")
+        size = f"{limit // 1024 // 1024 or limit // 1024} {'MB' if limit >= 1024 * 1024 else 'KB'}"
+        raise UserError(tr("{what} grande demais (máx. {size})", what=what, size=size))
     return data
 
 
@@ -237,7 +244,13 @@ def index():
 
 @app.get("/api/app")
 def app_info():
-    return {"name": config.APP_NAME, "version": config.APP_VERSION, "data_dir": str(config.DATA_DIR)}
+    return {"name": config.APP_NAME, "version": config.APP_VERSION, "data_dir": str(config.DATA_DIR),
+            "language": i18n.get_language(), "languages": i18n.LANGUAGES}
+
+
+@app.put("/api/app/language")
+def set_language(data: LanguageIn):
+    return {"language": i18n.set_language(data.language)}
 
 
 @app.post("/api/app/show")
@@ -307,7 +320,7 @@ def set_autostart(data: AutostartIn):
                     winreg.DeleteValue(k, _RUN_VALUE)
                 except FileNotFoundError:
                     pass
-        store.log(None, "info", f"Iniciar com o Windows: {'ativado' if data.enabled else 'desativado'}")
+        store.log(None, "info", tr("Iniciar com o Windows: ativado") if data.enabled else tr("Iniciar com o Windows: desativado"))
         return {"supported": True, "enabled": data.enabled, "os_name": "Windows"}
     if sys.platform.startswith("linux"):
         desktop_file = _linux_autostart_path()
@@ -330,9 +343,9 @@ def set_autostart(data: AutostartIn):
                 desktop_file.unlink()
             except FileNotFoundError:
                 pass
-        store.log(None, "info", f"Iniciar com o Linux: {'ativado' if data.enabled else 'desativado'}")
+        store.log(None, "info", tr("Iniciar com o Linux: ativado") if data.enabled else tr("Iniciar com o Linux: desativado"))
         return {"supported": True, "enabled": data.enabled, "os_name": "Linux"}
-    raise UserError("Disponível apenas no Windows e no Linux")
+    raise UserError(tr("Disponível apenas no Windows e no Linux"))
 
 
 # --------------------------------------------------------------------- auth
@@ -343,13 +356,13 @@ def _do_login():
     try:
         yt.login()
         ch = yt.channel()
-        store.log(None, "info", f"Conta conectada: {ch['title'] if ch else '(sem canal)'}")
+        store.log(None, "info", tr("Conta conectada: {name}", name=ch["title"] if ch else tr("(sem canal)")))
         scheduler.wake()
     except UserError as e:
-        store.log(None, "error", f"Falha ao conectar conta: {e}")
+        store.log(None, "error", tr("Falha ao conectar conta: {error}", error=e))
     except Exception as e:  # noqa: BLE001
         log.exception("Falha no login OAuth")
-        store.log(None, "error", f"Falha ao conectar conta: {type(e).__name__}")
+        store.log(None, "error", tr("Falha ao conectar conta: {error}", error=type(e).__name__))
 
 
 @app.get("/api/auth/status")
@@ -372,17 +385,17 @@ def auth_status():
 
 @app.post("/api/auth/client-secret")
 async def upload_client_secret(file: UploadFile = File(...)):
-    raw = await _read_limited(file, MAX_SECRET_UPLOAD, "Arquivo")
+    raw = await _read_limited(file, MAX_SECRET_UPLOAD, tr("Arquivo"))
     try:
         data = json.loads(raw.decode("utf-8-sig"))
     except Exception as e:  # noqa: BLE001
-        raise UserError("Arquivo não é um JSON válido") from e
+        raise UserError(tr("Arquivo não é um JSON válido")) from e
     # Regrava só o necessário (descarta campos inesperados) e força os endpoints oficiais do Google.
     clean = sanitize_client_config(data)
     config.CLIENT_SECRET_PATH.parent.mkdir(parents=True, exist_ok=True)
     config.CLIENT_SECRET_PATH.write_text(json.dumps(clean), encoding="utf-8")
     restrict_file_to_owner(config.CLIENT_SECRET_PATH)
-    store.log(None, "info", "Arquivo de credenciais OAuth importado")
+    store.log(None, "info", tr("Arquivo de credenciais OAuth importado"))
     return {"ok": True}
 
 
@@ -390,7 +403,7 @@ async def upload_client_secret(file: UploadFile = File(...)):
 def auth_login():
     global _login_thread
     if not yt.has_client_secret():
-        raise UserError("Importe primeiro o arquivo de credenciais do Google Cloud")
+        raise UserError(tr("Importe primeiro o arquivo de credenciais do Google Cloud"))
     if not (_login_thread and _login_thread.is_alive()):
         _login_thread = threading.Thread(target=_do_login, name="oauth-login", daemon=True)
         _login_thread.start()
@@ -400,7 +413,9 @@ def auth_login():
 @app.post("/api/auth/logout")
 def auth_logout():
     yt.logout()
-    store.log(None, "info", "Conta desconectada")
+    # Ao revogar o acesso, os dados do YouTube guardados localmente (títulos, histórico) são apagados.
+    store.clear_all()
+    store.log(None, "info", tr("Conta desconectada; agendamentos e log locais apagados"))
     return {"ok": True}
 
 
@@ -413,7 +428,7 @@ def list_broadcasts(status: Literal["all", "upcoming", "active", "completed"] = 
 @app.post("/api/broadcasts", status_code=201)
 def create_broadcast(data: BroadcastIn):
     if to_utc(data.scheduled_start) < utcnow() - timedelta(minutes=1):
-        raise UserError("O horário de início deve estar no futuro")
+        raise UserError(tr("O horário de início deve estar no futuro"))
 
     b = yt.create_broadcast(
         title=data.title,
@@ -427,14 +442,14 @@ def create_broadcast(data: BroadcastIn):
         auto_start=data.yt_auto_start,
         auto_stop=data.yt_auto_stop,
     )
-    store.log(None, "info", f"Transmissão criada: {data.title} ({b['id']})")
+    store.log(None, "info", tr("Transmissão criada: {title} ({id})", title=data.title, id=b["id"]))
     warnings = []
 
     if data.create_stream or data.stream_id:
         try:
             _bind_stream(b["id"], data.title, data.stream_id, data.create_stream)
         except HttpError as e:
-            warnings.append(f"Transmissão criada, mas falhou ao criar/vincular a chave: {api_error(e)[1]}")
+            warnings.append(tr("Transmissão criada, mas falhou ao criar/vincular a chave: {error}", error=api_error(e)[1]))
 
     job = None
     if data.schedule_start:
@@ -447,7 +462,7 @@ def create_broadcast(data: BroadcastIn):
 @app.patch("/api/broadcasts/{broadcast_id}")
 def update_broadcast(broadcast_id: YtId, data: BroadcastUpdate):
     if data.scheduled_start and data.scheduled_end and to_utc(data.scheduled_end) <= to_utc(data.scheduled_start):
-        raise UserError("O término deve ser depois do início")
+        raise UserError(tr("O término deve ser depois do início"))
 
     b = yt.update_broadcast(
         broadcast_id,
@@ -464,23 +479,23 @@ def update_broadcast(broadcast_id: YtId, data: BroadcastUpdate):
         auto_stop=data.yt_auto_stop,
     )
     title = b["snippet"]["title"]
-    store.log(None, "info", f"Transmissão atualizada: {title}")
+    store.log(None, "info", tr("Transmissão atualizada: {title}", title=title))
     warnings = []
 
     if data.create_stream or data.stream_id is not None:
         try:
             _bind_stream(broadcast_id, title, data.stream_id, data.create_stream)
         except HttpError as e:
-            warnings.append(f"Dados salvos, mas falhou ao trocar a chave: {api_error(e)[1]}")
+            warnings.append(tr("Dados salvos, mas falhou ao trocar a chave: {error}", error=api_error(e)[1]))
 
     start = parse_iso(b["snippet"]["scheduledStartTime"])
     end = parse_iso(b["snippet"]["scheduledEndTime"]) if b["snippet"].get("scheduledEndTime") else None
     if data.schedule_start is True:
         if data.schedule_stop and not end:
-            warnings.append("Encerramento automático ignorado: defina o horário de término")
+            warnings.append(tr("Encerramento automático ignorado: defina o horário de término"))
         _schedule(broadcast_id, title, start, end, data.schedule_stop and bool(end), data.wait_minutes)
     elif data.schedule_start is False:
-        _replace_jobs(broadcast_id, "Início automático desativado")
+        _replace_jobs(broadcast_id, tr("Início automático desativado"))
     else:
         # Mantém agendamentos pendentes alinhados ao novo horário.
         for job in store.active_jobs_for(broadcast_id):
@@ -493,7 +508,7 @@ def update_broadcast(broadcast_id: YtId, data: BroadcastUpdate):
 
 @app.post("/api/broadcasts/{broadcast_id}/thumbnail")
 async def upload_thumbnail(broadcast_id: YtId, file: UploadFile = File(...)):
-    raw = await _read_limited(file, MAX_THUMB_UPLOAD, "Imagem")
+    raw = await _read_limited(file, MAX_THUMB_UPLOAD, tr("Imagem"))
     data, mimetype = await asyncio.to_thread(prepare_thumbnail, raw)
     try:
         res = await asyncio.to_thread(yt.set_thumbnail, broadcast_id, data, mimetype)
@@ -503,24 +518,24 @@ async def upload_thumbnail(broadcast_id: YtId, file: UploadFile = File(...)):
             msg = ("O YouTube recusou a miniatura. Para usar miniaturas personalizadas o canal precisa "
                    "estar verificado (youtube.com/verify). Detalhe: " + msg)
         raise HTTPException(502, msg) from e
-    store.log(None, "info", f"Miniatura enviada para {broadcast_id}")
+    store.log(None, "info", tr("Miniatura enviada para {id}", id=broadcast_id))
     return {"ok": True, "items": res.get("items", [])}
 
 
 @app.delete("/api/broadcasts/{broadcast_id}", status_code=204)
 def delete_broadcast(broadcast_id: YtId):
     yt.delete_broadcast(broadcast_id)
-    _replace_jobs(broadcast_id, "Transmissão excluída")
-    store.log(None, "info", f"Transmissão excluída: {broadcast_id}")
+    _replace_jobs(broadcast_id, tr("Transmissão excluída"))
+    store.log(None, "info", tr("Transmissão excluída: {id}", id=broadcast_id))
 
 
 @app.post("/api/broadcasts/{broadcast_id}/end")
 def end_broadcast(broadcast_id: YtId):
     """Encerra a transmissão (live -> complete). O início é feito pelo agendador (start-now)."""
     b = yt.transition(broadcast_id, "complete")
-    store.log(None, "info", f"Transmissão encerrada manualmente: {broadcast_id}")
+    store.log(None, "info", tr("Transmissão encerrada manualmente: {id}", id=broadcast_id))
     for job in store.active_jobs_for(broadcast_id):
-        store.update_job(job["id"], state="done", message="Encerrada manualmente")
+        store.update_job(job["id"], state="done", message=tr("Encerrada manualmente"))
     return {"id": b.get("id"), "status": b.get("status")}
 
 
@@ -529,10 +544,10 @@ def start_now(broadcast_id: YtId, wait_minutes: Annotated[int, Query(ge=1, le=24
     """Cria um agendamento imediato: o agendador espera o sinal do encoder e coloca no ar."""
     b = yt.get_broadcast(broadcast_id)
     if b is None:
-        raise HTTPException(404, "Transmissão não encontrada")
-    _replace_jobs(broadcast_id, "Substituído por 'Iniciar agora'")
+        raise HTTPException(404, tr("Transmissão não encontrada"))
+    _replace_jobs(broadcast_id, tr("Substituído por 'Iniciar agora'"))
     job = store.add_job(broadcast_id, b["snippet"]["title"], utcnow(), None, False, wait_minutes)
-    store.log(job["id"], "info", f"[{job['title']}] Início imediato solicitado")
+    store.log(job["id"], "info", f"[{job['title']}] " + tr("Início imediato solicitado"))
     scheduler.wake()
     return job
 
@@ -548,21 +563,21 @@ def stream_key(stream_id: YtId):
     """Entrega a chave secreta de UMA chave, só quando o usuário pede (mostrar/copiar)."""
     key = yt.get_stream_key(stream_id)
     if key is None:
-        raise HTTPException(404, "Chave não encontrada")
+        raise HTTPException(404, tr("Chave não encontrada"))
     return {"key": key}
 
 
 @app.post("/api/streams", status_code=201)
 def create_stream(data: StreamIn):
     s = yt.create_stream(data.title, data.ingestion_type)
-    store.log(None, "info", f"Chave de transmissão criada: {data.title}")
+    store.log(None, "info", tr("Chave de transmissão criada: {name}", name=data.title))
     return _strip_stream_key(s)
 
 
 @app.delete("/api/streams/{stream_id}", status_code=204)
 def delete_stream(stream_id: YtId):
     yt.delete_stream(stream_id)
-    store.log(None, "info", f"Chave de transmissão excluída: {stream_id}")
+    store.log(None, "info", tr("Chave de transmissão excluída: {id}", id=stream_id))
 
 
 # --------------------------------------------------------------------- jobs
@@ -575,15 +590,15 @@ def list_jobs():
 def create_job(data: JobIn):
     b = yt.get_broadcast(data.broadcast_id)
     if b is None:
-        raise HTTPException(404, "Transmissão não encontrada")
+        raise HTTPException(404, tr("Transmissão não encontrada"))
     start = data.start_at or parse_iso(b["snippet"]["scheduledStartTime"])
     end = data.end_at or (
         parse_iso(b["snippet"]["scheduledEndTime"]) if b["snippet"].get("scheduledEndTime") else None
     )
     if end and to_utc(end) <= to_utc(start):
-        raise UserError("O término deve ser depois do início")
+        raise UserError(tr("O término deve ser depois do início"))
     if data.auto_stop and not end:
-        raise UserError("Encerramento automático exige horário de término")
+        raise UserError(tr("Encerramento automático exige horário de término"))
     return _schedule(data.broadcast_id, b["snippet"]["title"], start, end, data.auto_stop, data.wait_minutes)
 
 
@@ -591,10 +606,10 @@ def create_job(data: JobIn):
 def cancel_job(job_id: Annotated[int, Path(ge=1)]):
     job = store.get_job(job_id)
     if job is None:
-        raise HTTPException(404, "Agendamento não encontrado")
+        raise HTTPException(404, tr("Agendamento não encontrado"))
     if job["state"] in ("pending", "starting", "live"):
-        store.update_job(job_id, state="cancelled", message="Cancelado pelo usuário")
-        store.log(job_id, "info", f"[{job['title']}] Agendamento cancelado")
+        store.update_job(job_id, state="cancelled", message=tr("Cancelado pelo usuário"))
+        store.log(job_id, "info", f"[{job['title']}] " + tr("Agendamento cancelado"))
     return store.get_job(job_id)
 
 

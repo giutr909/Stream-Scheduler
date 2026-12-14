@@ -32,6 +32,10 @@ Para testar com a API de verdade, crie a sua própria credencial no Google Cloud
 ## Padrões do projeto
 
 - **Idioma:** a interface, as mensagens, os comentários e a documentação são em português do Brasil.
+- **Traduções:** o app também tem inglês e espanhol. O texto em português é a chave da tradução:
+  no front-end use `t("Texto")` e cadastre o texto em `stream_scheduler/static/i18n.js`; no Python
+  use `tr("Texto")` e cadastre em `stream_scheduler/i18n.py`. Texto do instalador fica em
+  `[CustomMessages]` no `build/installer.iss`.
 - **Python:** siga o estilo do código existente (PEP 8, linhas de até 120 caracteres, type hints nas
   funções novas).
 - **Interface:** HTML, CSS e JavaScript puros, sem framework nem build de front-end. Não use

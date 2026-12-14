@@ -47,10 +47,12 @@ O Stream Scheduler é um app para Windows que agenda, inicia e encerra transmiss
 
 1. Dê dois cliques em `StreamScheduler-Setup-1.2.0.exe`. Não é preciso ser administrador.
 2. Se aparecer a tela azul "O Windows protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso aparece porque o instalador não tem assinatura digital.
-3. Escolha as opções:
+3. Escolha o idioma da instalação: português (Brasil), inglês ou espanhol. Ele também será o idioma do app (dá para trocar depois em **Configurações → Idioma**).
+4. Aceite a licença (GNU GPL v3) e leia os **Termos de Uso**. Eles explicam que você é o responsável pelos dados que trata com o app (LGPD) e que os dados enviados ao YouTube ficam sob a responsabilidade do Google.
+5. Escolha as opções:
     - **Criar atalho na Área de Trabalho.**
     - **Iniciar com o Windows** (recomendado): o app abre sozinho, minimizado, quando o computador liga. Assim os agendamentos nunca ficam sem rodar.
-4. Clique em **Instalar** e, no fim, deixe marcado **Abrir o Stream Scheduler agora**.
+6. Clique em **Instalar** e, no fim, deixe marcado **Abrir o Stream Scheduler agora**.
 
 O app usa o Microsoft Edge WebView2, que já vem no Windows 11. Se ele estiver faltando, o instalador avisa e oferece a página de download.
 
@@ -300,11 +302,12 @@ Se você encerrar a transmissão fora do app (pelo YouTube Studio, por exemplo),
 
 | Opção | O que faz |
 | --- | --- |
-| Conta do YouTube | Mostra o canal conectado. **Desconectar** remove o login do computador e cancela a autorização no Google; os agendamentos param até você conectar de novo. |
+| Conta do YouTube | Mostra o canal conectado. **Desconectar** remove o login do computador, cancela a autorização no Google e apaga os agendamentos e o log salvos no computador. As transmissões no YouTube não são afetadas. |
+| Idioma | Troca o idioma do app entre português (Brasil), inglês e espanhol. A tela recarrega na hora. Na primeira vez, o app usa o idioma escolhido no instalador ou, se não houver, o do Windows. |
 | Iniciar com o Windows | Liga ou desliga a abertura automática do app, minimizado na bandeja, quando o computador liga. Recomendado: ligado. |
 | Hora oficial | Mostra a fonte da hora, quanto o relógio do computador está adiantado ou atrasado e a última sincronização. **Sincronizar agora** busca a hora de novo. |
 | Credenciais do Google Cloud | Mostra onde está o arquivo de credencial. **Importar outro arquivo** troca a credencial (por exemplo, ao mudar de projeto no Google Cloud). |
-| Sobre | Versão do app, pasta onde ficam os dados, licença e links para os Termos de Serviço do YouTube e as políticas de privacidade. |
+| Sobre | Versão do app, pasta onde ficam os dados, licença e links para os Termos de Serviço do YouTube, os Termos de Uso do app e as políticas de privacidade. |
 
 A hora oficial vem do NTP.br, o serviço que distribui a Hora Legal Brasileira. Se ele não responder, o app usa servidores do Google e outras fontes. O app sincroniza ao abrir e depois a cada 30 minutos. Para não ser enganado por um servidor de hora falso na rede (por exemplo, num Wi-Fi público), o app confere a hora também com um site seguro (HTTPS): se as duas discordarem, vale a do site seguro. Os horários são mostrados no fuso horário configurado no Windows.
 
@@ -355,7 +358,7 @@ Os dados do app ficam na pasta `%LOCALAPPDATA%\StreamScheduler` (cole esse ender
 | --- | --- |
 | `client_secret.json` | A credencial do Google Cloud |
 | `token.bin` | O login da sua conta do YouTube, cifrado com a proteção do Windows (só o seu usuário, neste computador, consegue abrir) |
-| `scheduler.db` | Agendamentos e log |
+| `scheduler.db` | Agendamentos e log. Agendamentos encerrados e eventos com mais de 30 dias são apagados automaticamente |
 | `instance.json` | Dados da execução atual do app (porta e chave de acesso temporária) |
 | `stream-scheduler.log` | Registro técnico, para diagnóstico |
 
@@ -372,7 +375,8 @@ Para usar o app em outro computador, instale e faça a primeira configuração d
 ## Privacidade, termos e licença
 
 - **Sem telemetria.** O app não envia nada ao desenvolvedor. Ele só se comunica com o Google (login e API do YouTube) e com servidores de hora (NTP.br, Google, pool.ntp.org e, por HTTPS, Google e Cloudflare). Detalhes em [PRIVACY.md](../PRIVACY.md).
-- **Termos do YouTube.** Ao conectar sua conta, você concorda com os [Termos de Serviço do YouTube](https://www.youtube.com/t/terms). O acesso aos dados segue a [Política de Privacidade do Google](https://policies.google.com/privacy).
+- **Termos.** Ao instalar ou usar o app, você concorda com os [Termos de Uso](../TERMS.md), mostrados também no instalador. Ao conectar sua conta, você concorda com os [Termos de Serviço do YouTube](https://www.youtube.com/t/terms). O acesso aos dados segue a [Política de Privacidade do Google](https://policies.google.com/privacy).
+- **Quem responde pelos dados.** Você (ou a organização em nome da qual usa o app) é o controlador dos dados tratados no app, nos termos da LGPD: nomes em títulos e descrições, imagens das miniaturas e o log. Os dados enviados ao YouTube ficam sob a responsabilidade do Google, conforme os termos e a política de privacidade dele. Os mantenedores do app não recebem dados.
 - **Revogar o acesso.** Use **Configurações → Desconectar**, ou remova o app em <https://myaccount.google.com/permissions>.
 - **Apagar seus dados.** Apague a pasta `%LOCALAPPDATA%\StreamScheduler` ou responda **Sim** à pergunta do desinstalador (veja [Desinstalação e dados](#desinstalação-e-dados)).
 - **Licença.** O Stream Scheduler é software livre sob a [GNU GPL v3](../LICENSE). O app não é afiliado, patrocinado nem endossado pelo YouTube ou pelo Google.

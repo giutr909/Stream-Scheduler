@@ -49,7 +49,11 @@ def main() -> None:
         yt = YouTubeClient(config.CLIENT_SECRET_PATH, config.TOKEN_PATH, config.LEGACY_TOKEN_PATH)
         if args.cmd == "logout":
             yt.logout(wait=True)
-            print("Token removido e revogado no Google.")
+            if config.DB_PATH.exists():
+                from stream_scheduler.storage import Store
+
+                Store(config.DB_PATH).clear_all()
+            print("Token removido e revogado no Google; agendamentos e log locais apagados.")
             return
         if not yt.has_client_secret():
             raise SystemExit(f"Coloque o arquivo OAuth do Google Cloud em: {config.CLIENT_SECRET_PATH}")

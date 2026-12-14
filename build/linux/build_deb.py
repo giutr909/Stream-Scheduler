@@ -267,20 +267,22 @@ def _create_doc_files(stage_root: Path, notices: list[tuple[str, str, str]]) -> 
             "\n"
             "Files: *\n"
             "Copyright: Stream Scheduler contributors\n"
-            "License: GPL-3+\n"
+            "License: GPL-3\n"
             " This program is free software: you can redistribute it and/or modify\n"
-            " it under the terms of the GNU General Public License as published by\n"
-            " the Free Software Foundation, either version 3 of the License, or\n"
-            " (at your option) any later version.\n"
+            " it under the terms of the GNU General Public License version 3 as\n"
+            " published by the Free Software Foundation.\n"
             " .\n"
             " On Debian and Ubuntu systems, the complete text of the GNU General\n"
             " Public License version 3 can be found in `/usr/share/common-licenses/GPL-3'.\n"
         ).encode("utf-8")
     )
-    for fname in ("LICENSE", "PRIVACY.md"):
+    for fname in ("LICENSE", "TERMS.md", "PRIVACY.md"):
         src = ROOT / fname
         if src.exists():
             shutil.copy2(src, doc_dir / fname)
+    # Traduções dos termos de uso e da política de privacidade (inglês e espanhol).
+    for src in sorted((ROOT / "docs" / "legal").glob("*.md")):
+        shutil.copy2(src, doc_dir / src.name)
     _write_third_party_notices(notices, doc_dir / "THIRD-PARTY-NOTICES.txt")
 
 

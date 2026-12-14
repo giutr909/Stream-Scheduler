@@ -10,17 +10,28 @@ S = 512  # desenha grande e reduz (antialias)
 
 
 def draw() -> Image.Image:
+    """Calendário azul com o símbolo de transmissão (ponto e ondas).
+
+    Cores e forma propositalmente diferentes do logotipo do YouTube (retângulo vermelho com
+    triângulo branco), que as diretrizes de marca do Google proíbem imitar.
+    """
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    # Calendário vermelho
-    d.rounded_rectangle((24, 56, S - 24, S - 24), radius=72, fill=(230, 33, 23))
-    d.rounded_rectangle((24, 56, S - 24, 170), radius=72, fill=(176, 18, 12))
-    d.rectangle((24, 120, S - 24, 170), fill=(176, 18, 12))
+    body, head, white = (37, 99, 235), (29, 64, 175), (255, 255, 255)
+    # Calendário
+    d.rounded_rectangle((24, 56, S - 24, S - 24), radius=72, fill=body)
+    d.rounded_rectangle((24, 56, S - 24, 170), radius=72, fill=head)
+    d.rectangle((24, 120, S - 24, 170), fill=head)
     for x in (150, S - 150):  # argolas
-        d.rounded_rectangle((x - 22, 20, x + 22, 110), radius=22, fill=(245, 245, 245))
-    # Botão play branco
-    cx, cy, r = S // 2 + 14, 330, 110
-    d.polygon([(cx - r * 0.75, cy - r), (cx - r * 0.75, cy + r), (cx + r, cy)], fill=(255, 255, 255))
+        d.rounded_rectangle((x - 22, 20, x + 22, 110), radius=22, fill=(240, 244, 255))
+    # Símbolo de transmissão: ponto central + duas ondas de cada lado
+    cx, cy = S // 2, 330
+    r = 34
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=white)
+    for radius, width in ((88, 26), (142, 26)):
+        box = (cx - radius, cy - radius, cx + radius, cy + radius)
+        d.arc(box, 140, 220, fill=white, width=width)  # esquerda
+        d.arc(box, -40, 40, fill=white, width=width)  # direita
     return img
 
 

@@ -18,6 +18,7 @@ import urllib.request
 from logging.handlers import RotatingFileHandler
 
 from . import config
+from .i18n import tr
 
 log = logging.getLogger(__name__)
 
@@ -82,7 +83,7 @@ def _pick_port(preferred: int) -> int:
                 return s.getsockname()[1]
             except OSError:
                 continue
-    raise RuntimeError("Nenhuma porta local disponível")
+    raise RuntimeError(tr("Nenhuma porta local disponível"))
 
 
 def _start_server(port: int):
@@ -99,7 +100,7 @@ def _start_server(port: int):
     deadline = time.monotonic() + 30
     while not server.started:
         if not thread.is_alive() or time.monotonic() > deadline:
-            raise RuntimeError("O servidor interno não iniciou (veja o log)")
+            raise RuntimeError(tr("O servidor interno não iniciou (veja o log)"))
         time.sleep(0.05)
     return server, thread
 
@@ -157,7 +158,8 @@ def main(start_minimized: bool = False) -> None:
         server, server_thread = _start_server(port)
     except Exception as e:  # noqa: BLE001
         log.exception("Falha ao iniciar")
-        _error_box(f"Não foi possível iniciar o {config.APP_NAME}:\n{e}\n\nLog: {config.LOG_PATH}")
+        _error_box(tr("Não foi possível iniciar o {app}:\n{error}\n\nLog: {log}", app=config.APP_NAME, error=e,
+                      log=config.LOG_PATH))
         return
 
     from .security import API_TOKEN, restrict_file_to_owner
@@ -195,8 +197,8 @@ def main(start_minimized: bool = False) -> None:
             state["notified"] = True
             if icon is not None:
                 try:
-                    icon.notify("O agendador continua rodando aqui na bandeja. "
-                                "Para fechar de vez, clique com o botão direito em Sair.", config.APP_NAME)
+                    icon.notify(tr("O agendador continua rodando aqui na bandeja. "
+                                   "Para fechar de vez, clique com o botão direito em Sair."), config.APP_NAME)
                 except Exception:  # noqa: BLE001
                     pass
         return False
@@ -222,8 +224,9 @@ def main(start_minimized: bool = False) -> None:
             Image.open(config.ICON_PATH),
             config.APP_NAME,
             menu=pystray.Menu(
-                pystray.MenuItem("Abrir", show_window, default=True),
-                pystray.MenuItem("Sair (para o agendador)", quit_app),
+                # Textos avaliados ao abrir o menu: acompanham a troca de idioma sem reiniciar.
+                pystray.MenuItem(lambda _item: tr("Abrir"), show_window, default=True),
+                pystray.MenuItem(lambda _item: tr("Sair (para o agendador)"), quit_app),
             ),
         )
         if sys.platform.startswith("linux"):

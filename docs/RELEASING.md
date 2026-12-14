@@ -12,6 +12,9 @@ Checklist para os mantenedores.
 - [ ] `docs/MANUAL.md`: versão e data no topo; nome do instalador na seção de instalação.
 - [ ] `PRIVACY.md`: revisar se algum dado novo passou a ser lido, gravado ou enviado.
 - [ ] `SECURITY.md`: tabela de versões com suporte.
+- [ ] Se a interface mudou: refazer os prints de `docs/images/` com dados fictícios:
+      `python build/screenshots.py` (requer `pip install playwright` num ambiente separado;
+      veja o cabeçalho do script).
 
 ## 2. Testar
 

@@ -21,6 +21,7 @@ from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaIoBaseUpload
 
 from .errors import UserError
+from .i18n import tr
 from .security import protect, restrict_file_to_owner, unprotect
 from .timeutil import to_iso
 
@@ -42,18 +43,18 @@ def sanitize_client_config(data) -> dict:
     Levanta UserError se o arquivo não for uma credencial de "App para computador".
     """
     if not isinstance(data, dict):
-        raise UserError("Não parece um arquivo de credenciais OAuth do Google (client_secret)")
+        raise UserError(tr("Não parece um arquivo de credenciais OAuth do Google (client_secret)"))
     if "web" in data and "installed" not in data:
-        raise UserError("Credencial do tipo 'Aplicativo da Web'. Crie uma do tipo 'App para computador'.")
+        raise UserError(tr("Credencial do tipo 'Aplicativo da Web'. Crie uma do tipo 'App para computador'."))
     section = data.get("installed")
     if not isinstance(section, dict) or not {"client_id", "client_secret"} <= section.keys():
-        raise UserError("Não parece um arquivo de credenciais OAuth do Google (client_secret)")
+        raise UserError(tr("Não parece um arquivo de credenciais OAuth do Google (client_secret)"))
     client_id, secret = section["client_id"], section["client_secret"]
     project = section.get("project_id", "")
     if not all(isinstance(v, str) and len(v) <= 512 for v in (client_id, secret, project)):
-        raise UserError("Arquivo de credenciais com campos inválidos")
+        raise UserError(tr("Arquivo de credenciais com campos inválidos"))
     if not client_id.endswith(".apps.googleusercontent.com"):
-        raise UserError("client_id inválido: o arquivo não é uma credencial do Google")
+        raise UserError(tr("client_id inválido: o arquivo não é uma credencial do Google"))
     return {"installed": {
         "client_id": client_id,
         "client_secret": secret,
@@ -131,7 +132,7 @@ class YouTubeClient:
         try:
             raw = json.loads(self.client_secret_path.read_text(encoding="utf-8-sig"))
         except Exception as e:  # noqa: BLE001
-            raise UserError("Arquivo de credenciais do Google ilegível ou inválido") from e
+            raise UserError(tr("Arquivo de credenciais do Google ilegível ou inválido")) from e
         # Mesmo um arquivo colocado à mão na pasta passa pela limpeza (endpoints oficiais).
         flow = InstalledAppFlow.from_client_config(sanitize_client_config(raw), SCOPES)
         creds = flow.run_local_server(
@@ -139,7 +140,7 @@ class YouTubeClient:
             open_browser=True,
             prompt="consent",
             access_type="offline",
-            success_message="Conta conectada ao Stream Scheduler. Pode fechar esta aba.",
+            success_message=tr("Conta conectada ao Stream Scheduler. Pode fechar esta aba."),
         )
         with self._lock:
             self._creds = creds
@@ -173,7 +174,7 @@ class YouTubeClient:
     def _exec(self, make_request):
         with self._lock:
             if not self.is_authenticated():
-                raise NotAuthenticated("Conta do YouTube não conectada")
+                raise NotAuthenticated(tr("Conta do YouTube não conectada"))
             if self._service is None:
                 self._service = build("youtube", "v3", credentials=self._creds, cache_discovery=False)
             return make_request(self._service).execute()
@@ -274,7 +275,7 @@ class YouTubeClient:
     ) -> dict:
         current = self.get_broadcast(broadcast_id)
         if current is None:
-            raise UserError("Transmissão não encontrada")
+            raise UserError(tr("Transmissão não encontrada"))
         s, st, cd = current["snippet"], current["status"], current.get("contentDetails", {})
 
         snippet = {

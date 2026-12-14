@@ -87,9 +87,17 @@ def main() -> None:
     ])
 
     app_dist = DIST_DIR / "StreamScheduler"
-    print("Copiando licença, política de privacidade e avisos de terceiros...")
-    for fname in ("LICENSE", "PRIVACY.md"):
+    print("Copiando licença, termos de uso, política de privacidade e avisos de terceiros...")
+    for fname in ("LICENSE", "TERMS.md", "PRIVACY.md"):
         shutil.copy2(ROOT / fname, app_dist / fname)
+    (app_dist / "legal").mkdir(exist_ok=True)
+    for doc in sorted((ROOT / "docs" / "legal").glob("*.md")):
+        shutil.copy2(doc, app_dist / "legal" / doc.name)
+    # Termos mostrados pelo instalador, um por idioma. O Inno Setup só lê UTF-8 com BOM.
+    for lang, src in (("pt-BR", ROOT / "TERMS.md"), ("en", ROOT / "docs" / "legal" / "TERMS.en.md"),
+                      ("es", ROOT / "docs" / "legal" / "TERMS.es.md")):
+        text = src.read_text(encoding="utf-8")
+        (BUILD_DIR / "work" / f"TERMS.{lang}.txt").write_text(text, encoding="utf-8-sig", newline="\r\n")
     _run([str(py), str(BUILD_DIR / "collect_licenses.py"), str(app_dist / "THIRD-PARTY-NOTICES.txt")])
     print(f"Executável: {app_dist / 'StreamScheduler.exe'}")
 

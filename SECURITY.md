@@ -38,12 +38,18 @@ para o modo `serve`.
 
 ### Segredos
 
-- O token OAuth é gravado cifrado com DPAPI do Windows mais uma entropia própria do app (`token.bin`).
-  Um `token.bin` sem cifra é recusado.
-- **Desconectar** apaga o token e também o revoga no Google.
+- **Windows:** o token OAuth é gravado cifrado com DPAPI mais uma entropia própria do app
+  (`token.bin`). Um `token.bin` sem cifra é recusado.
+- **Linux:** não há DPAPI. O token fica sem cifra em `~/.local/share/stream-scheduler/token.bin`,
+  protegido pelas permissões do sistema: pasta `0700` e arquivos sensíveis `0600`, ou seja, só o seu
+  usuário (e o root) consegue ler. Use criptografia de disco ou da pasta pessoal se o computador
+  for compartilhado ou portátil.
+- **Desconectar** apaga o token, revoga o acesso no Google e apaga os agendamentos e o log locais.
+- Agendamentos encerrados e eventos do log são apagados automaticamente depois de 30 dias.
 - A chave de transmissão não vem nas listagens: só é entregue quando o usuário clica em mostrar ou
   copiar. Se ela aparecer embutida em outro campo (endereços HLS/DASH, `?cid=`), é trocada por `{chave}`.
-- Credenciais, tokens, banco e logs ficam em `%LOCALAPPDATA%\StreamScheduler`, fora do repositório
+- Credenciais, tokens, banco e logs ficam em `%LOCALAPPDATA%\StreamScheduler` (Windows) ou
+  `~/.local/share/stream-scheduler` (Linux), fora do repositório
   (veja o `.gitignore`). Rodando pelo código-fonte, a pasta `data/` recebe permissões só do usuário
   atual, do SYSTEM e dos administradores, em vez de herdar as do disco.
 - A credencial do Google é regravada só com os campos esperados e os endpoints oficiais antes de cada

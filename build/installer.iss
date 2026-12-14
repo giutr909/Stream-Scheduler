@@ -1,4 +1,4 @@
-; Instalador do Stream Scheduler (Inno Setup 6)
+﻿; Instalador do Stream Scheduler (Inno Setup 6)
 ; Compilado por build/build.py — espera o app em dist\StreamScheduler\
 
 #define AppName "Stream Scheduler"
@@ -37,12 +37,44 @@ ArchitecturesInstallIn64BitMode=x64compatible
 AppMutex=StreamSchedulerSingleInstance
 CloseApplications=yes
 
+; O idioma escolhido aqui também vira o idioma do app (ver [Registry]); depois dá para trocar em
+; Configurações. Os termos de uso (work\TERMS.*.txt) são gerados por build/build.py.
+ShowLanguageDialog=yes
+
 [Languages]
-Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"; InfoBeforeFile: "work\TERMS.pt-BR.txt"
+Name: "en"; MessagesFile: "compiler:Default.isl"; InfoBeforeFile: "work\TERMS.en.txt"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"; InfoBeforeFile: "work\TERMS.es.txt"
+
+[CustomMessages]
+ptbr.AppLanguage=pt-BR
+en.AppLanguage=en
+es.AppLanguage=es
+ptbr.DesktopIcon=Criar atalho na Área de Trabalho
+en.DesktopIcon=Create a desktop shortcut
+es.DesktopIcon=Crear un acceso directo en el escritorio
+ptbr.Shortcuts=Atalhos:
+en.Shortcuts=Shortcuts:
+es.Shortcuts=Accesos directos:
+ptbr.AutoStart=Iniciar com o Windows (minimizado na bandeja, para os agendamentos sempre rodarem)
+en.AutoStart=Start with Windows (minimized to the tray, so schedules always run)
+es.AutoStart=Iniciar con Windows (minimizado en la bandeja, para que las programaciones siempre se ejecuten)
+ptbr.Startup=Inicialização:
+en.Startup=Startup:
+es.Startup=Inicio:
+ptbr.OpenNow=Abrir o %1 agora
+en.OpenNow=Open %1 now
+es.OpenNow=Abrir %1 ahora
+ptbr.NoWebView2=O Microsoft Edge WebView2 Runtime não foi encontrado e é necessário para a janela do app.%nDeseja abrir a página de download agora?
+en.NoWebView2=Microsoft Edge WebView2 Runtime was not found, and the app window needs it.%nDo you want to open the download page now?
+es.NoWebView2=No se encontró Microsoft Edge WebView2 Runtime, que la ventana de la app necesita.%n¿Quieres abrir la página de descarga ahora?
+ptbr.RemoveData=Remover também seus dados (login do YouTube, agendamentos, log e preferências)?
+en.RemoveData=Also remove your data (YouTube sign-in, schedules, log and preferences)?
+es.RemoveData=¿Eliminar también tus datos (inicio de sesión de YouTube, programaciones, registro y preferencias)?
 
 [Tasks]
-Name: "desktopicon"; Description: "Criar atalho na Área de Trabalho"; GroupDescription: "Atalhos:"
-Name: "autostart"; Description: "Iniciar com o Windows (minimizado na bandeja, para os agendamentos sempre rodarem)"; GroupDescription: "Inicialização:"
+Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:Shortcuts}"
+Name: "autostart"; Description: "{cm:AutoStart}"; GroupDescription: "{cm:Startup}"
 
 [Files]
 Source: "..\dist\StreamScheduler\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -57,9 +89,12 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 ; Remove a entrada de inicialização mesmo que tenha sido ativada pelo app.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "StreamScheduler"; \
   Flags: uninsdeletevalue dontcreatekey
+; Idioma do app: o escolhido no instalador (o app lê no primeiro uso; Configurações tem prioridade).
+Root: HKCU; Subkey: "Software\StreamScheduler"; ValueType: string; ValueName: "Language"; \
+  ValueData: "{cm:AppLanguage}"; Flags: uninsdeletekey
 
 [Run]
-Filename: "{app}\{#AppExe}"; Description: "Abrir o {#AppName} agora"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#AppExe}"; Description: "{cm:OpenNow,{#AppName}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: files; Name: "{localappdata}\StreamScheduler\instance.json"
@@ -80,15 +115,14 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var ErrorCode: Integer;
 begin
   if (CurStep = ssPostInstall) and (not WebView2Installed()) then
-    if MsgBox('O Microsoft Edge WebView2 Runtime não foi encontrado e é necessário para a janela do app.' + #13#10 +
-              'Deseja abrir a página de download agora?', mbConfirmation, MB_YESNO) = IDYES then
+    if MsgBox(CustomMessage('NoWebView2'), mbConfirmation, MB_YESNO) = IDYES then
       ShellExec('open', 'https://developer.microsoft.com/microsoft-edge/webview2/', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usPostUninstall then
-    if MsgBox('Remover também seus dados (login do YouTube, agendamentos e log)?' + #13#10 +
+    if MsgBox(CustomMessage('RemoveData') + #13#10 +
               ExpandConstant('{localappdata}\StreamScheduler'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
       DelTree(ExpandConstant('{localappdata}\StreamScheduler'), True, True, True);
 end;
