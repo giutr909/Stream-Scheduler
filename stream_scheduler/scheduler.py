@@ -38,6 +38,7 @@ ROUTINE_MAX_PER_PASS = 5  # no máximo 5 transmissões criadas por ciclo (proteg
 ROUTINE_RETRY_SECONDS = 600  # após uma falha: 10 min, 20 min, 40 min... até 6 h
 ROUTINE_RETRY_MAX = 6 * 3600
 QUOTA_BACKOFF_SECONDS = 3600  # cota da API esgotada: rotinas param por 1 h
+THUMB_RETRY_DELAYS = (180, 900)  # miniatura recusada logo após criar: tenta de novo em 3 e 15 min
 QUOTA_REASONS = {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"}
 
 
@@ -55,6 +56,8 @@ class Scheduler:
         self._routines_due = True
         self._routine_retry: dict[int, tuple[float, int]] = {}  # rotina -> (tentar após, nº de falhas)
         self._quota_backoff_until = 0.0
+        # transmissão -> (rotina, reserva, dia da semana, tentativa, quando tentar)
+        self._thumb_retry: dict[str, tuple[int, int, int, int, float]] = {}
 
     # ------------------------------------------------------------ lifecycle
     def start(self) -> None:
@@ -80,6 +83,7 @@ class Scheduler:
         while not self._stop.is_set():
             self._purge_if_due()
             self._routines_if_due()
+            self._thumb_retries_if_due()
             try:
                 self.tick()
             except Exception:
@@ -195,7 +199,7 @@ class Scheduler:
             warning = tr("Transmissão criada, mas falhou ao vincular a chave: {error}", error=api_error(e)[1])
         except Exception as e:  # noqa: BLE001
             warning = tr("Transmissão criada, mas falhou ao vincular a chave: {error}", error=type(e).__name__)
-        thumb_warning = self._upload_routine_thumb(routine_id, bid, start)
+        thumb_warning = self._upload_routine_thumb(routine_id, bid, start.astimezone().weekday(), run_id)
         if thumb_warning:
             warning = f"{warning} · {thumb_warning}" if warning else thumb_warning
         job = self.store.add_job(bid, title, start, end, routine["auto_stop"] and bool(end), routine["wait_minutes"])
@@ -207,10 +211,12 @@ class Scheduler:
         self._routine_retry.pop(routine_id, None)
         return True
 
-    def _upload_routine_thumb(self, routine_id: int, broadcast_id: str, start) -> str | None:
+    def _upload_routine_thumb(self, routine_id: int, broadcast_id: str, weekday: int, run_id: int,
+                              attempt: int = 0) -> str | None:
         """Envia a miniatura da ocorrência (a do dia da semana tem prioridade sobre a geral).
-        Falhar aqui não impede a transmissão: retorna o aviso, ou None."""
-        thumb = self.store.routine_thumb_for(routine_id, start.astimezone().weekday())
+        Falhar aqui não impede a transmissão: retorna o aviso, ou None. Logo depois de criar a
+        transmissão o YouTube às vezes ainda recusa a miniatura; por isso há novas tentativas."""
+        thumb = self.store.routine_thumb_for(routine_id, weekday)
         if not thumb:
             return None
         try:
@@ -218,11 +224,35 @@ class Scheduler:
             return None
         except HttpError as e:
             msg = api_error(e)[1]
-            if e.resp.status == 403:
-                msg = tr("o canal precisa ser verificado (youtube.com/verify)") + f" — {msg}"
-            return tr("Miniatura não enviada: {error}", error=msg)
         except Exception as e:  # noqa: BLE001
-            return tr("Miniatura não enviada: {error}", error=type(e).__name__)
+            msg = type(e).__name__
+        if attempt < len(THUMB_RETRY_DELAYS):
+            due = time.monotonic() + THUMB_RETRY_DELAYS[attempt]
+            self._thumb_retry[broadcast_id] = (routine_id, run_id, weekday, attempt + 1, due)
+            return tr("Miniatura não enviada; o app tenta de novo em alguns minutos. YouTube: {error}", error=msg)
+        return tr("Miniatura não enviada. YouTube: {error}", error=msg)
+
+    def _thumb_retries_if_due(self) -> None:
+        now = time.monotonic()
+        for bid, (routine_id, run_id, weekday, attempt, due) in list(self._thumb_retry.items()):
+            if now < due:
+                continue
+            del self._thumb_retry[bid]
+            try:
+                if not self.yt.is_authenticated():
+                    continue
+                warning = self._upload_routine_thumb(routine_id, bid, weekday, run_id, attempt)
+            except Exception:  # noqa: BLE001
+                log.exception("Erro reenviando miniatura de %s", bid)
+                continue
+            self.store.finish_run(run_id, "created", warning)
+            routine = self.store.get_routine(routine_id)
+            if routine is not None:
+                self.store.update_routine(routine_id, last_error=warning)
+                if warning is None:
+                    self.store.log(None, "info", f"[{routine['name']}] " + tr("Miniatura enviada para {id}", id=bid))
+                elif bid not in self._thumb_retry:  # última tentativa
+                    self.store.log(None, "warning", f"[{routine['name']}] {warning}")
 
     def _routine_failed(self, routine: dict, reason: str, message: str) -> None:
         if reason in QUOTA_REASONS:

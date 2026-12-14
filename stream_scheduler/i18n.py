@@ -265,9 +265,17 @@ _CATALOG: dict[str, tuple[str, str]] = {
     'Rotina pausada: "{name}"': ('Routine paused: "{name}"', 'Rutina pausada: "{name}"'),
     'Rotina excluída: "{name}"': ('Routine deleted: "{name}"', 'Rutina eliminada: "{name}"'),
     "Rotina pausada": ("Routine paused", "Rutina pausada"),
-    "Miniatura não enviada: {error}": ("Thumbnail not uploaded: {error}", "Miniatura no enviada: {error}"),
-    "o canal precisa ser verificado (youtube.com/verify)": (
-        "the channel must be verified (youtube.com/verify)", "el canal debe estar verificado (youtube.com/verify)"),
+    "Miniatura não enviada; o app tenta de novo em alguns minutos. YouTube: {error}": (
+        "Thumbnail not uploaded; the app will try again in a few minutes. YouTube: {error}",
+        "Miniatura no enviada; la app lo intentará de nuevo en unos minutos. YouTube: {error}"),
+    "Miniatura não enviada. YouTube: {error}": ("Thumbnail not uploaded. YouTube: {error}",
+                                               "Miniatura no enviada. YouTube: {error}"),
+    "O YouTube recusou a miniatura. Confira se o canal conectado tem miniaturas personalizadas liberadas (youtube.com/verify). YouTube: {error}": (
+        "YouTube refused the thumbnail. Check that the connected channel has custom thumbnails enabled (youtube.com/verify). YouTube: {error}",
+        "YouTube rechazó la miniatura. Revise que el canal conectado tenga las miniaturas personalizadas habilitadas (youtube.com/verify). YouTube: {error}"),
+    'Rotina "{name}": {n} data(s) liberada(s) para criar de novo': (
+        'Routine "{name}": {n} date(s) released to be created again',
+        'Rutina "{name}": {n} fecha(s) liberada(s) para crear de nuevo'),
     'Miniatura salva na rotina "{name}"': ('Thumbnail saved in the routine "{name}"',
                                           'Miniatura guardada en la rutina "{name}"'),
     "Miniatura não encontrada": ("Thumbnail not found", "Miniatura no encontrada"),

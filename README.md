@@ -181,10 +181,11 @@ do app. Os horários são do fuso configurado no computador.
   YouTube.
 - **Miniaturas**: uma para todas as transmissões da rotina e, se quiser, uma diferente para cada dia
   da semana; a do dia tem prioridade. As imagens são regravadas em JPEG 1280×720, sem metadados
-  (EXIF/GPS). Exige canal verificado no YouTube; se o envio falhar, a transmissão é criada mesmo
-  assim e o aviso aparece na rotina.
+  (EXIF/GPS). Exige miniaturas personalizadas liberadas no canal; se o envio falhar, a transmissão é
+  criada mesmo assim, o app tenta de novo depois de 3 e de 15 minutos e o aviso aparece na rotina.
 - Para **pular uma data**, exclua a transmissão daquela data em **Transmissões**: a rotina não a
-  recria.
+  recria sozinha. **↻ Recriar** traz de volta as datas futuras cujas transmissões foram excluídas
+  (no app ou no YouTube Studio), sem duplicar as que ainda existem.
 - Editar a rotina vale para as próximas transmissões criadas; as já criadas não mudam.
 
 ## Limites

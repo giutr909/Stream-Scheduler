@@ -350,11 +350,13 @@ Os marcadores também funcionam em inglês (`{date}`, `{time}`, `{end}`, `{weekd
 - **Pausar** (chave à direita da rotina): a rotina para de criar transmissões, e o início automático das transmissões que ela já criou é cancelado. As transmissões continuam no YouTube. Ao **reativar**, o início automático das transmissões futuras volta.
 - **Editar**: as mudanças valem para as próximas transmissões que a rotina criar. As que já foram criadas não mudam; edite-as em **Transmissões**, se precisar.
 - **Excluir**: apaga a rotina e cancela o início automático das transmissões que ela criou. As transmissões continuam no YouTube; exclua-as em **Transmissões**, se quiser.
-- **Pular uma data** (feriado, por exemplo): exclua a transmissão daquela data em **Transmissões**. A rotina não cria de novo a mesma data.
+- **Pular uma data** (feriado, por exemplo): exclua a transmissão daquela data em **Transmissões**. A rotina não cria de novo a mesma data sozinha, nem ao pausar e reativar.
+- **Recriar**: se você excluiu transmissões da rotina (no app ou no YouTube Studio) e quer de volta, clique em **↻ Recriar**. O app confere no YouTube quais transmissões futuras da rotina não existem mais e cria essas datas de novo, em até um minuto. As que ainda existem não mudam, então nada é duplicado.
+- **Trocar a miniatura da rotina** vale só para as próximas transmissões que ela criar. Para mudar a foto de uma transmissão que já existe, use **Transmissões → Editar**.
 
 ### Como a rotina trabalha
 
-A cada minuto o app confere as rotinas ativas. Quando a próxima data entra na antecedência, ele cria a transmissão no YouTube, vincula a chave, envia a miniatura do dia (ou a de todos os dias) e cria o agendamento de início automático. Se o YouTube recusar a miniatura, a transmissão é criada mesmo assim e o aviso aparece na rotina; envie a foto depois em **Transmissões → Editar**, se quiser. A partir daí, tudo segue como em [Como o início automático funciona](#como-o-início-automático-funciona).
+A cada minuto o app confere as rotinas ativas. Quando a próxima data entra na antecedência, ele cria a transmissão no YouTube, vincula a chave, envia a miniatura do dia (ou a de todos os dias) e cria o agendamento de início automático. Se o YouTube recusar a miniatura, a transmissão é criada mesmo assim, e o app tenta enviar a miniatura de novo depois de 3 e de 15 minutos (logo depois de criada, a transmissão às vezes ainda não aceita miniatura). Se ainda assim não der, o aviso com a resposta do YouTube fica na rotina; envie a foto em **Transmissões → Editar**. A partir daí, tudo segue como em [Como o início automático funciona](#como-o-início-automático-funciona).
 
 Na lista de rotinas, **Últimas** mostra as datas já criadas: verde quando deu certo, vermelho quando falhou (passe o mouse para ver o motivo). Se o YouTube recusar a criação, o erro aparece em vermelho na rotina e no **Log**, e o app tenta de novo depois de 10 minutos, depois de 20, 40, e assim por diante, até 6 horas. Editar ou reativar a rotina faz o app tentar na hora.
 
@@ -393,6 +395,8 @@ A hora oficial vem do NTP.br, o serviço que distribui a Hora Legal Brasileira. 
 | Erro de cota ("quota exceeded") | O limite diário da API acabou | Aguarde a renovação, à meia-noite do horário do Pacífico (EUA). Veja [Limites e boas práticas](#limites-e-boas-práticas). |
 | "Sem hora oficial — usando relógio do PC" | A internet ou o firewall bloqueia a consulta de hora | Confira a conexão e clique no relógio para tentar de novo. Enquanto isso, o app usa o relógio do Windows. |
 | A rotina não criou a transmissão | O app estava fechado, a rotina está pausada, ou o YouTube recusou (veja o aviso vermelho na rotina) | Confira se a rotina está ativa e se o app fica aberto na bandeja. Leia o erro na rotina ou no **Log**. Depois de corrigir, edite e salve a rotina para tentar na hora. |
+| Excluí as transmissões da rotina e ela não criou de novo | De propósito: excluir uma transmissão pula aquela data | Clique em **↻ Recriar** na rotina. |
+| "Miniatura não enviada. YouTube: The thumbnail can't be set for the specified video" | O YouTube não liberou miniaturas personalizadas para o canal conectado, ou ainda não aceitava a miniatura logo depois de criar a transmissão | Teste trocar a foto em **Transmissões → Editar**. Se der o mesmo erro, abra [youtube.com/verify](https://www.youtube.com/verify) com o **mesmo canal** conectado ao app (contas com vários canais podem estar em outro) e confira se as miniaturas personalizadas estão liberadas. |
 | Uma data da rotina aparece como falhou com "confira no YouTube" | O app ou a internet caiu no meio da criação | Veja em **Transmissões** se ela existe. Se não existir, crie-a à mão; a rotina segue normalmente nas próximas datas. |
 | Fechei a janela e o app sumiu | Ele continua na bandeja | Dê dois cliques no ícone perto do relógio do Windows (pode estar escondido na seta ^). |
 

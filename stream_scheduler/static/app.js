@@ -977,6 +977,7 @@ function renderRoutines() {
       </div>
       <div class="actions">
         <label class="switch" title="${r.enabled ? t("Pausar rotina") : t("Ativar rotina")}"><input type="checkbox" data-rt-toggle="${Number(r.id)}" ${r.enabled ? "checked" : ""}><span></span></label>
+        <button class="btn small" data-action="recreate-routine" data-arg="${Number(r.id)}" title="${t("Criar de novo as transmissões futuras que foram excluídas no YouTube")}">↻ ${t("Recriar")}</button>
         <button class="btn small" data-action="edit-routine" data-arg="${Number(r.id)}">✎ ${t("Editar")}</button>
         <button class="btn small" data-action="delete-routine" data-arg="${Number(r.id)}" title="${t("Excluir")}">🗑</button>
       </div>
@@ -1198,6 +1199,16 @@ rtForm.addEventListener("submit", async (e) => {
   } catch { /* erro já exibido; o formulário continua aberto */ } finally { btn.disabled = false; }
 });
 
+async function recreateRoutine(id) {
+  const r = state.routines.find((x) => x.id === Number(id));
+  if (!r) return;
+  if (!confirm(t('Recriar as transmissões futuras da rotina "{name}"?\n\nO app confere no YouTube quais transmissões já criadas pela rotina não existem mais (excluídas no YouTube Studio, por exemplo) e cria essas datas de novo. As que ainda existem não mudam.', { name: r.name }))) return;
+  const res = await act(() => api(`/routines/${Number(id)}/recreate`, { method: "POST" }));
+  toast(res.freed ? t("{n} transmissão(ões) será(ão) criada(s) de novo em instantes", { n: res.freed }) : t("Nenhuma transmissão excluída: nada a recriar"));
+  invalidateBroadcasts();
+  setTimeout(() => loadRoutines(true), 4000);
+}
+
 async function deleteRoutine(id) {
   const r = state.routines.find((x) => x.id === Number(id));
   if (!r) return;
@@ -1284,6 +1295,7 @@ const ACTIONS = {
   "new-routine": () => openRoutine(null),
   "edit-routine": (id) => openRoutine(state.routines.find((r) => r.id === Number(id))),
   "delete-routine": (id) => deleteRoutine(id),
+  "recreate-routine": (id) => recreateRoutine(id),
   "routine-cancel": () => { $("#dlg-routine").close(); clearRtThumbs(); },
 };
 document.addEventListener("click", (e) => {

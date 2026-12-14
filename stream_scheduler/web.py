@@ -561,8 +561,8 @@ async def upload_thumbnail(broadcast_id: YtId, file: UploadFile = File(...)):
     except HttpError as e:
         _, msg = api_error(e)
         if e.resp.status == 403:
-            msg = ("O YouTube recusou a miniatura. Para usar miniaturas personalizadas o canal precisa "
-                   "estar verificado (youtube.com/verify). Detalhe: " + msg)
+            msg = tr("O YouTube recusou a miniatura. Confira se o canal conectado tem miniaturas "
+                     "personalizadas liberadas (youtube.com/verify). YouTube: {error}", error=msg)
         raise HTTPException(502, msg) from e
     store.log(None, "info", tr("Miniatura enviada para {id}", id=broadcast_id))
     return {"ok": True, "items": res.get("items", [])}
@@ -775,6 +775,29 @@ def delete_routine_thumb(routine_id: RoutineId, slot: ThumbSlot):
     _get_routine(routine_id)
     store.delete_routine_thumb(routine_id, slot)
     return {"ok": True, "thumbnails": store.routine_thumb_slots().get(routine_id, [])}
+
+
+@app.post("/api/routines/{routine_id}/recreate")
+def recreate_routine(routine_id: RoutineId):
+    """Libera as datas futuras cujas transmissões não existem mais no YouTube (excluídas no
+    YouTube Studio, por exemplo) ou cuja criação falhou: a rotina cria de novo. Transmissões
+    que ainda existem não são tocadas, para nunca duplicar."""
+    r = _get_routine(routine_id)
+    freed = 0
+    for run in store.future_runs(routine_id, to_iso(utcnow())):
+        if run["broadcast_id"]:
+            b = yt.get_broadcast(run["broadcast_id"])
+            if b is not None and b["status"]["lifeCycleStatus"] not in ("complete", "revoked"):
+                continue  # ainda existe
+        if run["job_id"]:
+            store.cancel_pending_jobs([run["job_id"]], tr("Transmissão não encontrada no YouTube (foi excluída?)"))
+        store.forget_run(run["id"])
+        freed += 1
+    if freed:
+        store.update_routine(routine_id, last_error=None)
+        store.log(None, "info", tr('Rotina "{name}": {n} data(s) liberada(s) para criar de novo', name=r["name"], n=freed))
+        scheduler.routine_changed(routine_id)
+    return {"freed": freed}
 
 
 @app.delete("/api/routines/{routine_id}")

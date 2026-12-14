@@ -321,6 +321,15 @@ class Store:
                          (routine_id, since))
         return {r[0] for r in rows}
 
+    def future_runs(self, routine_id: int, after: str) -> list[dict]:
+        return [dict(r) for r in self._all(
+            "SELECT * FROM routine_runs WHERE routine_id = ? AND occurrence_at > ? AND state != 'creating'"
+            " ORDER BY occurrence_at", (routine_id, after))]
+
+    def forget_run(self, run_id: int) -> None:
+        """Apaga o registro de uma ocorrência: a rotina volta a criar a transmissão dessa data."""
+        self._update("DELETE FROM routine_runs WHERE id = ?", (run_id,))
+
     def routine_job_ids(self, routine_id: int) -> list[int]:
         rows = self._all("SELECT job_id FROM routine_runs WHERE routine_id = ? AND job_id IS NOT NULL", (routine_id,))
         return [r[0] for r in rows]

@@ -37,6 +37,11 @@ Rotinas: transmissões recorrentes com título automático.
   tem prioridade). As imagens são regravadas em JPEG 1280×720 sem metadados e enviadas ao criar cada
   transmissão; se o YouTube recusar (canal não verificado), a transmissão é criada mesmo assim e o
   aviso aparece na rotina.
+- **↻ Recriar** na rotina: cria de novo as datas futuras cujas transmissões foram excluídas (no app
+  ou no YouTube Studio), sem duplicar as que ainda existem; o agendamento da transmissão excluída é
+  cancelado.
+- Miniatura recusada logo após criar a transmissão: nova tentativa depois de 3 e de 15 minutos. A
+  mensagem de erro mostra a resposta do YouTube, sem supor a causa.
 - Proteções das rotinas: cada data é reservada antes de chamar a API (nunca duplica), no máximo 5
   criações por minuto, nova tentativa com espera crescente e pausa de 1 h com cota esgotada.
 - Prints `08-rotinas.png` e `09-nova-rotina.png` e o capítulo "Rotinas" no manual.
