@@ -17,6 +17,23 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Adicionado
 
+<<<<<<< Updated upstream
+=======
+- **Rotinas (transmissões recorrentes)**: dias da semana, horário de início e de término, chave,
+  privacidade e latência. O app cria cada transmissão no YouTube com antecedência configurável
+  (1 hora a 7 dias), vincula a chave e agenda o início (e, se marcado, o encerramento) automático.
+  Título e descrição vêm de modelos com marcadores (`{data}`, `{hora}`, `{fim}`, `{dia_semana}`,
+  `{dia}`, `{mes}`, `{mes_nome}`, `{ano}` e o número sequencial `{n}`), com pré-visualização das
+  próximas transmissões. Rotinas podem ser pausadas (o início automático das já criadas é suspenso
+  e volta ao reativar), editadas e excluídas. Nova tela **Rotinas** e API `/api/routines`.
+- **Miniaturas nas rotinas**: uma geral e, se quiser, uma diferente para cada dia da semana (a do dia
+  tem prioridade). As imagens são regravadas em JPEG 1280×720 sem metadados e enviadas ao criar cada
+  transmissão; se o YouTube recusar (canal não verificado), a transmissão é criada mesmo assim e o
+  aviso aparece na rotina.
+- Proteções das rotinas: cada data é reservada antes de chamar a API (nunca duplica), no máximo 5
+  criações por minuto, nova tentativa com espera crescente e pausa de 1 h com cota esgotada.
+- Prints `08-rotinas.png` e `09-nova-rotina.png` e o capítulo "Rotinas" no manual.
+>>>>>>> Stashed changes
 - **Inglês e espanhol**, além do português: interface, mensagens do agendador, bandeja e
   instalador. O idioma vem do instalador (ou do Windows/Linux) e pode ser trocado em
   **Configurações → Idioma** (gravado em `settings.json` na pasta de dados).

@@ -36,6 +36,56 @@ CREATE TABLE IF NOT EXISTS events (
     level    TEXT    NOT NULL,
     message  TEXT    NOT NULL
 );
+<<<<<<< Updated upstream
+=======
+CREATE INDEX IF NOT EXISTS events_ts ON events(ts);
+CREATE TABLE IF NOT EXISTS routines (
+    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    name                 TEXT    NOT NULL,
+    enabled              INTEGER NOT NULL DEFAULT 1,
+    weekdays             TEXT    NOT NULL,          -- "0,2,4" (segunda = 0 ... domingo = 6)
+    start_time           TEXT    NOT NULL,          -- "HH:MM" no fuso do computador
+    end_time             TEXT,
+    title_template       TEXT    NOT NULL,
+    description_template TEXT    NOT NULL DEFAULT '',
+    privacy              TEXT    NOT NULL DEFAULT 'private',
+    latency              TEXT    NOT NULL DEFAULT 'normal',
+    made_for_kids        INTEGER NOT NULL DEFAULT 0,
+    enable_dvr           INTEGER NOT NULL DEFAULT 1,
+    stream_id            TEXT    NOT NULL,
+    auto_stop            INTEGER NOT NULL DEFAULT 0,
+    wait_minutes         INTEGER NOT NULL DEFAULT 15,
+    ahead_hours          INTEGER NOT NULL DEFAULT 24,
+    next_number          INTEGER NOT NULL DEFAULT 1,
+    last_error           TEXT,
+    created_at           TEXT    NOT NULL,
+    updated_at           TEXT    NOT NULL
+);
+-- Uma linha por ocorrência criada: o UNIQUE garante que a mesma ocorrência nunca gera
+-- duas transmissões, mesmo com o app reiniciado no meio da criação.
+CREATE TABLE IF NOT EXISTS routine_runs (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    routine_id    INTEGER NOT NULL,
+    occurrence_at TEXT    NOT NULL,
+    number        INTEGER NOT NULL,
+    broadcast_id  TEXT,
+    job_id        INTEGER,
+    state         TEXT    NOT NULL DEFAULT 'creating',  -- creating | created | failed
+    message       TEXT,
+    created_at    TEXT    NOT NULL,
+    UNIQUE (routine_id, occurrence_at)
+);
+-- Miniaturas das rotinas, já regravadas em JPEG (imaging.prepare_thumbnail).
+-- slot: 'all' (todas as transmissões) ou '0'..'6' (só naquele dia da semana; segunda = 0).
+CREATE TABLE IF NOT EXISTS routine_thumbs (
+    routine_id  INTEGER NOT NULL,
+    slot        TEXT    NOT NULL,
+    data        BLOB    NOT NULL,
+    mimetype    TEXT    NOT NULL,
+    updated_at  TEXT    NOT NULL,
+    PRIMARY KEY (routine_id, slot)
+);
+>>>>>>> Stashed changes
 """
 
 JOB_FIELDS = {"title", "start_at", "end_at", "auto_stop", "wait_minutes", "state", "message"}
@@ -119,6 +169,147 @@ class Store:
             params.append(expected_state)
         return self._update(sql, params) > 0
 
+<<<<<<< Updated upstream
+=======
+    def cancel_pending_jobs(self, job_ids: list[int], message: str) -> int:
+        """Cancela os agendamentos que ainda não começaram (estado pending)."""
+        if not job_ids:
+            return 0
+        q = (f"UPDATE jobs SET state = 'cancelled', message = ?, updated_at = ?"
+             f" WHERE state = 'pending' AND id IN ({','.join('?' * len(job_ids))})")
+        return self._update(q, (message, to_iso(utcnow()), *job_ids))
+
+    def reactivate_jobs(self, job_ids: list[int], cancelled_messages: list[str]) -> int:
+        """Volta para pending os agendamentos futuros cancelados por uma pausa de rotina
+        (identificados pela mensagem), se a transmissão não tiver outro agendamento ativo."""
+        if not job_ids or not cancelled_messages:
+            return 0
+        now = to_iso(utcnow())
+        active = ",".join("?" * len(ACTIVE_STATES))
+        q = (f"UPDATE jobs SET state = 'pending', message = ?, updated_at = ? WHERE state = 'cancelled'"
+             f" AND message IN ({','.join('?' * len(cancelled_messages))}) AND start_at > ?"
+             f" AND id IN ({','.join('?' * len(job_ids))})"
+             f" AND NOT EXISTS (SELECT 1 FROM jobs j2 WHERE j2.broadcast_id = jobs.broadcast_id"
+             f" AND j2.state IN ({active}))")
+        return self._update(q, (tr("Aguardando horário"), now, *cancelled_messages, now, *job_ids, *ACTIVE_STATES))
+
+    # ------------------------------------------------------------- routines
+    def add_routine(self, **fields) -> dict:
+        unknown = set(fields) - ROUTINE_FIELDS
+        if unknown:
+            raise ValueError(f"Campos inválidos: {unknown}")
+        now = to_iso(utcnow())
+        values = {**_routine_values(fields), "created_at": now, "updated_at": now}
+        cols = ", ".join(values)
+        rid = self._write(f"INSERT INTO routines ({cols}) VALUES ({','.join('?' * len(values))})",
+                          tuple(values.values()))
+        return self.get_routine(rid)
+
+    def update_routine(self, routine_id: int, **fields) -> bool:
+        unknown = set(fields) - ROUTINE_FIELDS
+        if unknown:
+            raise ValueError(f"Campos inválidos: {unknown}")
+        values = {**_routine_values(fields), "updated_at": to_iso(utcnow())}
+        cols = ", ".join(f"{k} = ?" for k in values)
+        return self._update(f"UPDATE routines SET {cols} WHERE id = ?", (*values.values(), routine_id)) > 0
+
+    def get_routine(self, routine_id: int) -> dict | None:
+        rows = self._all("SELECT * FROM routines WHERE id = ?", (routine_id,))
+        return _routine(rows[0]) if rows else None
+
+    def list_routines(self, enabled_only: bool = False) -> list[dict]:
+        q = "SELECT * FROM routines" + (" WHERE enabled = 1" if enabled_only else "") + " ORDER BY name COLLATE NOCASE"
+        return [_routine(r) for r in self._all(q)]
+
+    def count_routines(self) -> int:
+        return self._all("SELECT COUNT(*) FROM routines")[0][0]
+
+    def delete_routine(self, routine_id: int) -> bool:
+        with self._lock:
+            n = self._conn.execute("DELETE FROM routines WHERE id = ?", (routine_id,)).rowcount
+            self._conn.execute("DELETE FROM routine_runs WHERE routine_id = ?", (routine_id,))
+            self._conn.execute("DELETE FROM routine_thumbs WHERE routine_id = ?", (routine_id,))
+            self._conn.commit()
+        return n > 0
+
+    # ------------------------------------------------------- miniaturas das rotinas
+    def set_routine_thumb(self, routine_id: int, slot: str, data: bytes, mimetype: str) -> None:
+        self._write("INSERT OR REPLACE INTO routine_thumbs (routine_id, slot, data, mimetype, updated_at)"
+                    " VALUES (?,?,?,?,?)", (routine_id, slot, data, mimetype, to_iso(utcnow())))
+
+    def delete_routine_thumb(self, routine_id: int, slot: str) -> bool:
+        return self._update("DELETE FROM routine_thumbs WHERE routine_id = ? AND slot = ?", (routine_id, slot)) > 0
+
+    def get_routine_thumb(self, routine_id: int, slot: str) -> tuple[bytes, str] | None:
+        rows = self._all("SELECT data, mimetype FROM routine_thumbs WHERE routine_id = ? AND slot = ?",
+                         (routine_id, slot))
+        return (bytes(rows[0][0]), rows[0][1]) if rows else None
+
+    def routine_thumb_for(self, routine_id: int, weekday: int) -> tuple[bytes, str] | None:
+        """Miniatura de uma ocorrência: a do dia da semana, ou a geral."""
+        return self.get_routine_thumb(routine_id, str(weekday)) or self.get_routine_thumb(routine_id, "all")
+
+    def routine_thumb_slots(self) -> dict[int, list[str]]:
+        """Quais miniaturas cada rotina tem (sem ler as imagens)."""
+        out: dict[int, list[str]] = {}
+        for rid, slot in self._all("SELECT routine_id, slot FROM routine_thumbs ORDER BY routine_id, slot"):
+            out.setdefault(rid, []).append(slot)
+        return out
+
+    def reserve_run(self, routine_id: int, occurrence_at: str) -> tuple[int, int] | None:
+        """Reserva uma ocorrência antes de criar a transmissão e pega o próximo número ({n}).
+        Retorna (id da reserva, número) ou None se a ocorrência já foi tratada."""
+        with self._lock:
+            row = self._conn.execute("SELECT next_number FROM routines WHERE id = ?", (routine_id,)).fetchone()
+            if row is None:
+                return None
+            number = row[0]
+            cur = self._conn.execute(
+                "INSERT OR IGNORE INTO routine_runs (routine_id, occurrence_at, number, state, created_at)"
+                " VALUES (?,?,?,'creating',?)", (routine_id, occurrence_at, number, to_iso(utcnow())))
+            if cur.rowcount == 0:
+                self._conn.rollback()
+                return None
+            self._conn.execute("UPDATE routines SET next_number = next_number + 1 WHERE id = ?", (routine_id,))
+            self._conn.commit()
+            return cur.lastrowid, number
+
+    def release_run(self, run_id: int, routine_id: int, number: int) -> None:
+        """Desfaz uma reserva cuja transmissão não chegou a ser criada (será tentada de novo)."""
+        with self._lock:
+            self._conn.execute("DELETE FROM routine_runs WHERE id = ? AND broadcast_id IS NULL", (run_id,))
+            # Devolve o número se nenhuma outra ocorrência o usou depois.
+            self._conn.execute("UPDATE routines SET next_number = ? WHERE id = ? AND next_number = ?",
+                               (number, routine_id, number + 1))
+            self._conn.commit()
+
+    def finish_run(self, run_id: int, state: str, message: str | None = None,
+                   broadcast_id: str | None = None, job_id: int | None = None) -> None:
+        self._update("UPDATE routine_runs SET state = ?, message = ?, broadcast_id = COALESCE(?, broadcast_id),"
+                     " job_id = COALESCE(?, job_id) WHERE id = ?", (state, message, broadcast_id, job_id, run_id))
+
+    def handled_occurrences(self, routine_id: int, since: str) -> set[str]:
+        rows = self._all("SELECT occurrence_at FROM routine_runs WHERE routine_id = ? AND occurrence_at >= ?",
+                         (routine_id, since))
+        return {r[0] for r in rows}
+
+    def routine_job_ids(self, routine_id: int) -> list[int]:
+        rows = self._all("SELECT job_id FROM routine_runs WHERE routine_id = ? AND job_id IS NOT NULL", (routine_id,))
+        return [r[0] for r in rows]
+
+    def recent_runs(self, limit_per_routine: int = 3) -> dict[int, list[dict]]:
+        """Últimas ocorrências de cada rotina (para a tela de Rotinas), numa única consulta."""
+        rows = self._all(
+            "SELECT * FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY routine_id ORDER BY occurrence_at DESC) AS rn"
+            " FROM routine_runs r) WHERE rn <= ? ORDER BY occurrence_at DESC", (limit_per_routine,))
+        out: dict[int, list[dict]] = {}
+        for r in rows:
+            d = dict(r)
+            d.pop("rn", None)
+            out.setdefault(d["routine_id"], []).append(d)
+        return out
+
+>>>>>>> Stashed changes
     # -------------------------------------------------------------- events
     def log(self, job_id: int | None, level: str, message: str) -> None:
         self._write(
@@ -145,6 +336,12 @@ class Store:
         """Apaga todos os agendamentos e o log (usado ao desconectar a conta)."""
         with self._lock:
             self._conn.execute("DELETE FROM jobs")
+<<<<<<< Updated upstream
+=======
+            self._conn.execute("DELETE FROM routines")
+            self._conn.execute("DELETE FROM routine_runs")
+            self._conn.execute("DELETE FROM routine_thumbs")
+>>>>>>> Stashed changes
             self._conn.execute("DELETE FROM events")
             self._conn.commit()
             self._conn.execute("VACUUM")  # não deixa os dados apagados nas páginas livres do arquivo

@@ -240,6 +240,35 @@ def start_server():
     return fake, f"http://127.0.0.1:{port}/", API_TOKEN
 
 
+<<<<<<< Updated upstream
+=======
+def _seed_routines(store) -> None:
+    """Rotinas fictícias. As próximas ocorrências são calculadas pela hora real do PC."""
+    from stream_scheduler.timeutil import to_iso, utcnow
+
+    culto = store.add_routine(
+        name="Culto de Domingo", weekdays=[6], start_time="19:00", end_time="20:30",
+        title_template="Culto de Domingo · {data} às {hora}", description_template="Culto ao vivo — {dia_semana}, {data}.",
+        privacy="public", stream_id="stream-obs", auto_stop=True, wait_minutes=15, ahead_hours=48, next_number=58)
+    store.add_routine(
+        name="Live Semanal", weekdays=[1, 3], start_time="20:00", end_time="21:30",
+        title_template="Live Semanal #{n} — {dia_semana}, {dia}/{mes}", privacy="public", stream_id="stream-obs",
+        auto_stop=True, wait_minutes=10, ahead_hours=24, next_number=43)
+    store.add_routine(
+        name="Ensaio do Coral", weekdays=[5], start_time="15:00", end_time="17:00",
+        title_template="Ensaio do Coral — {data}", privacy="unlisted", stream_id="stream-vmix", ahead_hours=24,
+        enabled=False)
+    from stream_scheduler.imaging import prepare_thumbnail
+
+    store.set_routine_thumb(culto["id"], "all", *prepare_thumbnail(
+        thumbnail("Culto de Domingo", "Ao vivo", (220, 60, 60))))
+    for weeks, state in ((3, "created"), (2, "created"), (1, "created")):
+        when = to_iso(utcnow() - timedelta(weeks=weeks))
+        run_id, _ = store.reserve_run(culto["id"], when)
+        store.finish_run(run_id, state, broadcast_id=f"bc-old-{weeks}")
+
+
+>>>>>>> Stashed changes
 # ------------------------------------------------------------------ prints
 SCENES = [
     # arquivo, tela, altura da janela (px CSS; a largura é 1280 e a escala 1.5 => 1920 px)
@@ -250,6 +279,11 @@ SCENES = [
     ("05-chaves-sinal.png", "streams", 800),
     ("06-agendamentos.png", "jobs", 760),
     ("07-configuracoes.png", "settings", 780),
+<<<<<<< Updated upstream
+=======
+    ("08-rotinas.png", "routines", 700),
+    ("09-nova-rotina.png", "routine-new", 1440),
+>>>>>>> Stashed changes
 ]
 
 
@@ -314,5 +348,29 @@ def _fill_editor(page) -> None:
     page.click("#ed-heading")  # tira o foco dos campos
 
 
+<<<<<<< Updated upstream
+=======
+def _fill_routine(page) -> None:
+    page.click("button[data-action=new-routine]")
+    page.fill("#routine-form input[name=name]", "Culto de Quarta")
+    page.click("#rt-days button[data-day='6']")  # tira o domingo (padrão)
+    page.click("#rt-days button[data-day='2']")  # quarta
+    page.fill("#routine-form input[name=start_time]", "19:30")
+    page.fill("#routine-form input[name=end_time]", "21:00")
+    page.fill("#routine-form input[name=title_template]", "Culto de Quarta #{n} · {data} às {hora}")
+    page.fill("#routine-form textarea[name=description_template]", "Culto ao vivo — {dia_semana}, {dia} de {mes_nome}.")
+    page.fill("#routine-form input[name=next_number]", "12")
+    page.select_option("#routine-form select[name=privacy]", "public")
+    page.check("#routine-form input[name=auto_stop]")
+    for slot, (cap, sub, color) in {"all": ("Culto de Quarta", "Ao vivo", (59, 130, 246)),
+                                    "2": ("Quarta da Família", "Especial", (34, 197, 94))}.items():
+        page.evaluate(f"rtThumbSlot = '{slot}'")
+        page.set_input_files("#rt-thumb-file", files=[{"name": "capa.png", "mimeType": "image/png",
+                                                        "buffer": thumbnail(cap, sub, color)}])
+    page.click("#rt-heading")
+    page.wait_for_timeout(700)  # pré-visualização (com espera de digitação)
+
+
+>>>>>>> Stashed changes
 if __name__ == "__main__":
     main()

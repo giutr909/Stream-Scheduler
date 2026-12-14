@@ -236,6 +236,40 @@ _CATALOG: dict[str, tuple[str, str]] = {
     "Dados salvos, mas falhou ao trocar a chave: {error}": ("Changes saved, but switching the key failed: {error}",
                                                             "Datos guardados, pero falló el cambio de clave: {error}"),
     "(sem canal)": ("(no channel)", "(sin canal)"),
+<<<<<<< Updated upstream
+=======
+    # rotinas
+    "Criação interrompida (o app foi fechado); confira no YouTube": (
+        "Creation interrupted (the app was closed); check on YouTube",
+        "Creación interrumpida (se cerró la app); revise en YouTube"),
+    "Não foi possível criar a transmissão: {error}": ("Could not create the broadcast: {error}",
+                                                      "No se pudo crear la transmisión: {error}"),
+    "(confira no YouTube)": ("(check on YouTube)", "(revise en YouTube)"),
+    "Transmissão criada, mas falhou ao vincular a chave: {error}": (
+        "Broadcast created, but binding the key failed: {error}",
+        "Transmisión creada, pero falló al vincular la clave: {error}"),
+    'Transmissão criada pela rotina "{name}"': ('Broadcast created by the routine "{name}"',
+                                               'Transmisión creada por la rutina "{name}"'),
+    "O término deve ser diferente do início": ("The end must be different from the start",
+                                               "El fin debe ser distinto del inicio"),
+    "Rotina não encontrada": ("Routine not found", "Rutina no encontrada"),
+    "Chave de transmissão não encontrada no YouTube": ("Stream key not found on YouTube",
+                                                       "Clave de transmisión no encontrada en YouTube"),
+    "Limite de {n} rotinas atingido": ("Limit of {n} routines reached", "Se alcanzó el límite de {n} rutinas"),
+    'Rotina criada: "{name}"': ('Routine created: "{name}"', 'Rutina creada: "{name}"'),
+    'Rotina atualizada: "{name}"': ('Routine updated: "{name}"', 'Rutina actualizada: "{name}"'),
+    'Rotina ativada: "{name}"': ('Routine enabled: "{name}"', 'Rutina activada: "{name}"'),
+    'Rotina pausada: "{name}"': ('Routine paused: "{name}"', 'Rutina pausada: "{name}"'),
+    'Rotina excluída: "{name}"': ('Routine deleted: "{name}"', 'Rutina eliminada: "{name}"'),
+    "Rotina pausada": ("Routine paused", "Rutina pausada"),
+    "Miniatura não enviada: {error}": ("Thumbnail not uploaded: {error}", "Miniatura no enviada: {error}"),
+    "o canal precisa ser verificado (youtube.com/verify)": (
+        "the channel must be verified (youtube.com/verify)", "el canal debe estar verificado (youtube.com/verify)"),
+    'Miniatura salva na rotina "{name}"': ('Thumbnail saved in the routine "{name}"',
+                                          'Miniatura guardada en la rutina "{name}"'),
+    "Miniatura não encontrada": ("Thumbnail not found", "Miniatura no encontrada"),
+    "Rotina excluída": ("Routine deleted", "Rutina eliminada"),
+>>>>>>> Stashed changes
     # cliente do YouTube
     "Não parece um arquivo de credenciais OAuth do Google (client_secret)": (
         "This does not look like a Google OAuth credentials file (client_secret)",

@@ -61,6 +61,15 @@ hardware…); o app só cuida da agenda e das transições da transmissão no Yo
 - **Miniatura**: arraste ou escolha uma imagem. Imagens grandes viram JPG 1280×720 com menos de 2 MB.
 - **Início automático** no horário: espera o sinal do encoder e coloca no ar (passando por
   "testing" quando preciso). **Encerramento automático** opcional no término.
+<<<<<<< Updated upstream
+=======
+- **Rotinas (transmissões recorrentes)**: "toda terça e quinta, das 20:00 às 21:30". O app cria
+  cada transmissão no YouTube com antecedência, vincula a chave e coloca no ar no horário. O
+  **título e a descrição são gerados por modelo**, com marcadores como `{data}`, `{hora}`,
+  `{dia_semana}` e `{n}` (número sequencial): `Live Semanal #{n} — {data}` vira
+  `Live Semanal #43 — 15/12/2026`. **Miniatura** geral da rotina ou uma diferente para cada dia da
+  semana.
+>>>>>>> Stashed changes
 - **Hora oficial pela internet**: NTP.br (Hora Legal Brasileira), com Google, pool.ntp.org e HTTPS
   como alternativas. Todo agendamento usa essa hora, não o relógio do PC.
 - Log de eventos e histórico de agendamentos.
@@ -137,11 +146,59 @@ A primeira configuração é a mesma do Windows. Os dados ficam em `~/.local/sha
 **O app precisa estar aberto (pode ser só na bandeja)** para executar os agendamentos.
 Por isso a opção "Iniciar com o Windows" vem recomendada.
 
+<<<<<<< Updated upstream
+=======
+## Rotinas (transmissões recorrentes)
+
+Uma rotina é a receita de uma transmissão que se repete: dias da semana, horário de início e de
+término, modelo de título e de descrição, chave, privacidade e latência.
+
+1. A cada minuto o app confere as rotinas ativas (só no banco local, sem gastar cota).
+2. Quando uma ocorrência entra na **antecedência** da rotina (1 hora a 7 dias; padrão 1 dia), o app
+   cria a transmissão no YouTube com o título e a descrição gerados, vincula a chave, envia a
+   miniatura e agenda o início automático (e o encerramento, se marcado).
+3. No horário, ela segue o fluxo normal do [início automático](#como-o-início-automático-funciona).
+
+| Marcador (pt) | en | es | Exemplo |
+| --- | --- | --- | --- |
+| `{data}` | `{date}` | `{fecha}` | 15/12/2026 (12/15/2026 em inglês) |
+| `{hora}` | `{time}` | `{hora}` | 20:00 |
+| `{fim}` | `{end}` | `{fin}` | 21:30 |
+| `{dia_semana}` | `{weekday}` | `{dia_semana}` | terça-feira |
+| `{dia}` / `{mes}` / `{ano}` | `{day}` / `{month}` / `{year}` | `{dia}` / `{mes}` / `{año}` | 15 / 12 / 2026 |
+| `{mes_nome}` | `{month_name}` | `{nombre_mes}` | dezembro |
+| `{n}` | `{n}` | `{n}` | 43 (aumenta a cada transmissão criada) |
+
+Os marcadores dos três idiomas funcionam em qualquer idioma; nomes de dias e meses saem no idioma
+do app. Os horários são do fuso configurado no computador.
+
+- Cada ocorrência é registrada **antes** da chamada à API, então ela **nunca vira duas
+  transmissões**, mesmo que o app feche no meio.
+- **Pausar** uma rotina cancela o início automático das transmissões que ela já criou;
+  **reativar** devolve. **Excluir** cancela o início automático; as transmissões continuam no
+  YouTube.
+- **Miniaturas**: uma para todas as transmissões da rotina e, se quiser, uma diferente para cada dia
+  da semana; a do dia tem prioridade. As imagens são regravadas em JPEG 1280×720, sem metadados
+  (EXIF/GPS). Exige canal verificado no YouTube; se o envio falhar, a transmissão é criada mesmo
+  assim e o aviso aparece na rotina.
+- Para **pular uma data**, exclua a transmissão daquela data em **Transmissões**: a rotina não a
+  recria.
+- Editar a rotina vale para as próximas transmissões criadas; as já criadas não mudam.
+
+>>>>>>> Stashed changes
 ## Limites
 
 - **Cota da API**: 10.000 unidades/dia por projeto do Google Cloud. Uma consulta de lista custa 1
   unidade; criar, editar, vincular, transicionar, excluir ou enviar miniatura custa 50. O monitor de
+<<<<<<< Updated upstream
   sinal gasta 1 unidade a cada 20 s, só com a janela visível.
+=======
+  sinal gasta 1 unidade a cada 20 s, só com a janela visível. Cada transmissão criada por uma rotina
+  custa cerca de 100 unidades (criar + vincular a chave), ou 150 com miniatura. Para proteger a cota, o app cria no máximo
+  5 transmissões por minuto, espera cada vez mais entre tentativas que falharam (10 min a 6 h) e
+  pausa as rotinas por 1 h quando o YouTube avisa que a cota acabou.
+- **Rotinas**: até 50 rotinas, com antecedência máxima de 7 dias.
+>>>>>>> Stashed changes
 - **Login em modo de teste**: enquanto o app OAuth estiver em "Teste" no Google Cloud, o login
   expira em 7 dias. Publique o app na tela de consentimento para evitar isso.
 - O servidor interno escuta só em `127.0.0.1`.

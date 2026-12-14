@@ -17,7 +17,7 @@ from pathlib import Path as FsPath
 from typing import Annotated, Callable, Literal
 
 from fastapi import FastAPI, File, HTTPException, Path, Query, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from googleapiclient.errors import HttpError
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -613,6 +613,136 @@ def cancel_job(job_id: Annotated[int, Path(ge=1)]):
     return store.get_job(job_id)
 
 
+<<<<<<< Updated upstream
+=======
+# ----------------------------------------------------------------- routines
+ROUTINE_PAUSED = "Rotina pausada"  # chave do i18n; marca os agendamentos cancelados pela pausa
+RoutineId = Annotated[int, Path(ge=1, le=2**31)]
+ThumbSlot = Annotated[str, Path(pattern=r"^(all|[0-6])$")]  # geral ou dia da semana (segunda = 0)
+
+
+def _occurrences_view(r: dict, count: int) -> list[dict]:
+    now = utcnow()
+    return [{"start_at": to_iso(s), "end_at": to_iso(e) if e else None,
+             "title": render_title(r["title_template"], s, e, r["next_number"] + i) or r.get("name", "")}
+            for i, (s, e) in enumerate(next_occurrences(r, now, count))]
+
+
+def _routine_view(r: dict, runs: list[dict] | None = None, thumbs: list[str] | None = None) -> dict:
+    if thumbs is None:
+        thumbs = store.routine_thumb_slots().get(r["id"], [])
+    return {**r, "next": _occurrences_view(r, 3), "runs": runs or [], "thumbnails": thumbs}
+
+
+def _get_routine(routine_id: int) -> dict:
+    r = store.get_routine(routine_id)
+    if r is None:
+        raise HTTPException(404, tr("Rotina não encontrada"))
+    return r
+
+
+def _check_stream(stream_id: str) -> None:
+    if yt.get_stream_status(stream_id) == "unknown":
+        raise UserError(tr("Chave de transmissão não encontrada no YouTube"))
+
+
+def _pause_routine_jobs(routine_id: int) -> int:
+    return store.cancel_pending_jobs(store.routine_job_ids(routine_id), tr(ROUTINE_PAUSED))
+
+
+@app.get("/api/routines")
+def list_routines():
+    runs, thumbs = store.recent_runs(), store.routine_thumb_slots()
+    return [_routine_view(r, runs.get(r["id"]), thumbs.get(r["id"], [])) for r in store.list_routines()]
+
+
+@app.post("/api/routines/preview")
+def preview_routine(data: RoutinePreviewIn):
+    """Próximas ocorrências e títulos gerados, para conferir o modelo antes de salvar."""
+    fake = {"weekdays": data.weekdays, "start_time": data.start_time, "end_time": data.end_time,
+            "title_template": data.title_template or "-", "next_number": data.next_number, "name": ""}
+    return {"duration_minutes": duration_minutes(data.start_time, data.end_time),
+            "next": _occurrences_view(fake, data.count)}
+
+
+@app.post("/api/routines", status_code=201)
+def create_routine(data: RoutineIn):
+    if store.count_routines() >= MAX_ROUTINES:
+        raise UserError(tr("Limite de {n} rotinas atingido", n=MAX_ROUTINES))
+    _check_stream(data.stream_id)
+    r = store.add_routine(**data.model_dump())
+    store.log(None, "info", tr('Rotina criada: "{name}"', name=r["name"]))
+    scheduler.routine_changed(r["id"])
+    return _routine_view(r)
+
+
+@app.put("/api/routines/{routine_id}")
+def update_routine(routine_id: RoutineId, data: RoutineIn):
+    old = _get_routine(routine_id)
+    if data.stream_id != old["stream_id"]:
+        _check_stream(data.stream_id)
+    fields = data.model_dump()
+    store.update_routine(routine_id, **fields, last_error=None)
+    if old["enabled"] and not data.enabled:
+        _pause_routine_jobs(routine_id)
+    store.log(None, "info", tr('Rotina atualizada: "{name}"', name=data.name))
+    scheduler.routine_changed(routine_id)
+    return _routine_view(store.get_routine(routine_id))
+
+
+@app.put("/api/routines/{routine_id}/enabled")
+def set_routine_enabled(routine_id: RoutineId, data: EnabledIn):
+    r = _get_routine(routine_id)
+    affected = 0
+    if r["enabled"] != data.enabled:
+        store.update_routine(routine_id, enabled=data.enabled, last_error=None)
+        if data.enabled:
+            # Volta a valer o início automático das transmissões futuras já criadas.
+            affected = store.reactivate_jobs(store.routine_job_ids(routine_id), i18n.all_translations(ROUTINE_PAUSED))
+            store.log(None, "info", tr('Rotina ativada: "{name}"', name=r["name"]))
+        else:
+            affected = _pause_routine_jobs(routine_id)
+            store.log(None, "info", tr('Rotina pausada: "{name}"', name=r["name"]))
+        scheduler.routine_changed(routine_id)
+    return {**_routine_view(store.get_routine(routine_id)), "affected_jobs": affected}
+
+
+@app.put("/api/routines/{routine_id}/thumbnails/{slot}")
+async def put_routine_thumb(routine_id: RoutineId, slot: ThumbSlot, file: UploadFile = File(...)):
+    """Guarda a miniatura da rotina (geral ou de um dia da semana), já regravada em JPEG."""
+    r = _get_routine(routine_id)
+    raw = await _read_limited(file, MAX_THUMB_UPLOAD, tr("Imagem"))
+    data, mimetype = await asyncio.to_thread(prepare_thumbnail, raw)
+    store.set_routine_thumb(routine_id, slot, data, mimetype)
+    store.log(None, "info", tr('Miniatura salva na rotina "{name}"', name=r["name"]))
+    return {"ok": True, "thumbnails": store.routine_thumb_slots().get(routine_id, [])}
+
+
+@app.get("/api/routines/{routine_id}/thumbnails/{slot}")
+def get_routine_thumb(routine_id: RoutineId, slot: ThumbSlot):
+    thumb = store.get_routine_thumb(routine_id, slot)
+    if thumb is None:
+        raise HTTPException(404, tr("Miniatura não encontrada"))
+    return Response(content=thumb[0], media_type=thumb[1])
+
+
+@app.delete("/api/routines/{routine_id}/thumbnails/{slot}")
+def delete_routine_thumb(routine_id: RoutineId, slot: ThumbSlot):
+    _get_routine(routine_id)
+    store.delete_routine_thumb(routine_id, slot)
+    return {"ok": True, "thumbnails": store.routine_thumb_slots().get(routine_id, [])}
+
+
+@app.delete("/api/routines/{routine_id}")
+def delete_routine(routine_id: RoutineId):
+    r = _get_routine(routine_id)
+    cancelled = store.cancel_pending_jobs(store.routine_job_ids(routine_id), tr("Rotina excluída"))
+    store.delete_routine(routine_id)
+    store.log(None, "info", tr('Rotina excluída: "{name}"', name=r["name"]))
+    return {"ok": True, "cancelled_jobs": cancelled}
+
+
+>>>>>>> Stashed changes
 # --------------------------------------------------------------- time/log
 @app.get("/api/time")
 def time_status():

@@ -13,6 +13,11 @@ const state = {
   keys: new Map(), shownKeys: new Set(),  // chaves secretas buscadas sob pedido (só em memória)
   editing: null, edKey: "", edKeyOriginal: "", pendingThumb: null,
   cal: null, mini: null,
+<<<<<<< Updated upstream
+=======
+  routines: [], rtEditing: null, rtDays: new Set(),
+  rtThumbs: new Map(),  // slot ("all" ou "0".."6") -> { url, file, existing, remove }
+>>>>>>> Stashed changes
 };
 let editorReturnView = "broadcasts";
 
@@ -908,6 +913,306 @@ setInterval(() => {
 }, 10000);
 
 // =====================================================================
+<<<<<<< Updated upstream
+=======
+// Rotinas (transmissões recorrentes)
+// =====================================================================
+// Dias no formato do servidor: segunda = 0 ... domingo = 6. Na tela seguem a ordem do
+// calendário (domingo primeiro); DOW[] é indexado como Date.getDay() (domingo = 0).
+const pyToJs = (d) => (d + 1) % 7;
+const jsToPy = (d) => (d + 6) % 7;
+const RT_TOKENS = {
+  "pt-BR": ["{data}", "{hora}", "{fim}", "{dia_semana}", "{dia}", "{mes}", "{mes_nome}", "{ano}", "{n}"],
+  en: ["{date}", "{time}", "{end}", "{weekday}", "{day}", "{month}", "{month_name}", "{year}", "{n}"],
+  es: ["{fecha}", "{hora}", "{fin}", "{dia_semana}", "{dia}", "{mes}", "{nombre_mes}", "{año}", "{n}"],
+};
+const RT_TOKEN_HELP = ["Data", "Hora de início", "Hora de término", "Dia da semana", "Dia (01–31)", "Mês (01–12)",
+  "Nome do mês", "Ano", "Número sequencial (aumenta a cada transmissão)"];
+const RT_AHEAD = [1, 2, 6, 12, 24, 48, 72, 168];
+const aheadLabel = (h) => (h % 24 === 0 ? (h === 24 ? t("1 dia") : t("{n} dias", { n: h / 24 })) : h === 1 ? t("1 hora") : t("{n} horas", { n: h }));
+
+function daysText(days) {
+  const set = new Set(days);
+  if (set.size === 7) return t("Todos os dias");
+  if (set.size === 5 && [0, 1, 2, 3, 4].every((d) => set.has(d))) return t("Segunda a sexta");
+  if (set.size === 2 && set.has(5) && set.has(6)) return t("Fins de semana");
+  return [0, 1, 2, 3, 4, 5, 6].map(jsToPy).filter((d) => set.has(d)).map((d) => DOW[pyToJs(d)]).join(", ");
+}
+
+async function loadRoutines(silent = false) {
+  const el = $("#routines-list");
+  if (!state.routines.length && !silent) el.innerHTML = `<div class="empty">${t("Carregando…")}</div>`;
+  try { state.routines = await api("/routines"); } catch (e) { if (!silent) el.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  if (!state.streams.length && !silent) refreshSignal();
+  renderRoutines();
+}
+
+function renderRoutines() {
+  const el = $("#routines-list");
+  if (!state.routines.length) {
+    el.innerHTML = `<div class="empty">${t("Nenhuma rotina. Crie uma para transmitir toda semana nos mesmos dias e horários, com o título gerado automaticamente.")}<br><button class="btn primary" data-action="new-routine">+ ${t("Nova rotina")}</button></div>`;
+    return;
+  }
+  const streamName = (id) => state.streams.find((s) => s.id === id)?.snippet.title;
+  el.innerHTML = state.routines.map((r) => {
+    const next = r.next?.[0];
+    const runs = (r.runs || []).map((x) => `<span class="pill ${x.state === "created" ? "done" : x.state === "failed" ? "failed" : "starting"}" title="${esc(x.message ?? "")}">${esc(new Date(x.occurrence_at).toLocaleDateString(LOCALE))}</span>`).join("");
+    return `<div class="rt ${r.enabled ? "" : "paused"}">
+      <div class="info">
+        <div class="title">${esc(r.name)} ${r.enabled ? "" : `<span class="pill">${t("Pausada")}</span>`}</div>
+        <div class="meta">
+          <span>🔁 <b>${esc(daysText(r.weekdays))}</b></span>
+          <span>🕒 <b>${esc(r.start_time)}${r.end_time ? ` – ${esc(r.end_time)}` : ""}</b></span>
+          <span>🔑 ${esc(streamName(r.stream_id) ?? t("chave vinculada"))}</span>
+          ${state.streamsAt ? sigHtml(r.stream_id) : ""}
+          <span>${esc(privLabel(r.privacy))}</span>
+        </div>
+        <div class="meta meta-job">
+          ${r.enabled && next ? `<span>▶ ${t("Próxima:")} <b>${fmt(next.start_at)}</b> · <span class="rt-title">${esc(next.title)}</span></span>` : ""}
+        </div>
+        <div class="meta small">
+          <span>${t("Cria no YouTube {x} antes", { x: esc(aheadLabel(r.ahead_hours)) })}</span>
+          ${r.auto_stop ? `<span>${t("encerra automaticamente")}</span>` : ""}
+          ${r.thumbnails?.length ? `<span>🖼 ${esc(r.thumbnails.map((s) => (s === "all" ? t("todos os dias") : DOW[pyToJs(Number(s))])).join(", "))}</span>` : ""}
+          <span>${t("espera {n} min", { n: Number(r.wait_minutes) })}</span>
+          ${runs ? `<span class="rt-runs">${t("Últimas:")} ${runs}</span>` : ""}
+        </div>
+        ${r.last_error ? `<div class="rt-err small">⚠ ${esc(r.last_error)}</div>` : ""}
+      </div>
+      <div class="actions">
+        <label class="switch" title="${r.enabled ? t("Pausar rotina") : t("Ativar rotina")}"><input type="checkbox" data-rt-toggle="${Number(r.id)}" ${r.enabled ? "checked" : ""}><span></span></label>
+        <button class="btn small" data-action="edit-routine" data-arg="${Number(r.id)}">✎ ${t("Editar")}</button>
+        <button class="btn small" data-action="delete-routine" data-arg="${Number(r.id)}" title="${t("Excluir")}">🗑</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+$("#routines-list").addEventListener("change", async (e) => {
+  const id = e.target.dataset?.rtToggle;
+  if (!id) return;
+  const enabled = e.target.checked;
+  if (!enabled && !confirm(t("Pausar a rotina? Ela deixa de criar transmissões e o início automático das transmissões que ela já criou é cancelado até você reativá-la."))) {
+    e.target.checked = true; return;
+  }
+  try {
+    const r = await act(() => api(`/routines/${Number(id)}/enabled`, { method: "PUT", body: { enabled } }),
+      enabled ? t("Rotina ativada") : t("Rotina pausada"));
+    if (r.affected_jobs) toast(enabled ? t("{n} início(s) automático(s) reativado(s)", { n: r.affected_jobs }) : t("{n} início(s) automático(s) cancelado(s)", { n: r.affected_jobs }));
+  } catch { /* erro já exibido */ }
+  loadRoutines(true);
+});
+
+// ---- diálogo
+const rtForm = $("#routine-form");
+let rtLastField = null, rtPreviewTimer = null, rtPreviewSeq = 0;
+
+function renderRtDays() {
+  $("#rt-days").innerHTML = DOW.map((name, js) => {
+    const py = jsToPy(js);
+    return `<button type="button" class="day-chip ${state.rtDays.has(py) ? "on" : ""}" data-day="${py}" aria-pressed="${state.rtDays.has(py)}">${esc(name)}</button>`;
+  }).join("");
+}
+
+function buildRoutineDialog() {
+  $("#rt-day-presets").innerHTML = [["weekdays", t("Segunda a sexta")], ["weekend", t("Fins de semana")], ["all", t("Todos os dias")], ["none", t("Limpar")]]
+    .map(([k, l]) => `<button type="button" class="btn small ghost" data-preset="${k}">${esc(l)}</button>`).join("");
+  const toks = RT_TOKENS[LANG] || RT_TOKENS.en;
+  $("#rt-tokens").innerHTML = toks.map((tk, i) => `<button type="button" class="btn small" data-token="${esc(tk)}" title="${esc(t(RT_TOKEN_HELP[i]))}">${esc(tk)}</button>`).join("");
+}
+
+$("#rt-days").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-day]"); if (!b) return;
+  const d = Number(b.dataset.day);
+  state.rtDays.has(d) ? state.rtDays.delete(d) : state.rtDays.add(d);
+  renderRtDays(); renderRtThumbs(); schedulePreview();
+});
+$("#rt-day-presets").addEventListener("click", (e) => {
+  const k = e.target.dataset.preset; if (!k) return;
+  state.rtDays = new Set({ weekdays: [0, 1, 2, 3, 4], weekend: [5, 6], all: [0, 1, 2, 3, 4, 5, 6], none: [] }[k]);
+  renderRtDays(); renderRtThumbs(); schedulePreview();
+});
+[rtForm.title_template, rtForm.description_template].forEach((f) => f.addEventListener("focus", () => { rtLastField = f; }));
+$("#rt-tokens").addEventListener("click", (e) => {
+  const tk = e.target.dataset.token; if (!tk) return;
+  const f = rtLastField || rtForm.title_template;
+  const start = f.selectionStart ?? f.value.length, end = f.selectionEnd ?? f.value.length;
+  f.setRangeText(tk, start, end, "end");
+  f.focus(); schedulePreview();
+});
+["input", "change"].forEach((ev) => rtForm.addEventListener(ev, (e) => {
+  if (["title_template", "start_time", "end_time", "next_number"].includes(e.target.name)) schedulePreview();
+}));
+
+function schedulePreview() {
+  clearTimeout(rtPreviewTimer);
+  rtPreviewTimer = setTimeout(renderRtPreview, 300);
+}
+
+async function renderRtPreview() {
+  const el = $("#rt-preview");
+  const f = rtForm;
+  if (!state.rtDays.size || !f.start_time.value) { el.innerHTML = `<span class="muted small">${t("Escolha os dias e o horário para ver as próximas transmissões.")}</span>`; return; }
+  const seq = ++rtPreviewSeq;
+  try {
+    const res = await api("/routines/preview", { method: "POST", body: {
+      weekdays: [...state.rtDays], start_time: f.start_time.value, end_time: f.end_time.value || null,
+      title_template: f.title_template.value.trim(), next_number: Math.max(0, Number(f.next_number.value) || 0),
+    } });
+    if (seq !== rtPreviewSeq) return;  // chegou uma resposta mais nova
+    const dur = res.duration_minutes;
+    el.innerHTML = `<div class="muted small">${t("Próximas transmissões")}${dur ? ` · ${t("duração {d}", { d: `${Math.floor(dur / 60)}h${pad(dur % 60)}` })}` : ""}</div>`
+      + res.next.map((o) => `<div class="rt-prev-row"><span class="when">${esc(fmtLong(new Date(o.start_at)))}</span><span class="rt-title">${esc(o.title)}</span></div>`).join("");
+  } catch (e) {
+    if (seq === rtPreviewSeq) el.innerHTML = `<span class="rt-err small">${esc(e.message)}</span>`;
+  }
+}
+
+// ---- miniaturas da rotina (geral e por dia da semana)
+// A imagem é buscada com o token da API (um <img src> não mandaria o cabeçalho) e mostrada via blob:.
+async function fetchRoutineThumb(id, slot) {
+  const r = await fetch(`/api/routines/${Number(id)}/thumbnails/${enc(slot)}`,
+    { headers: { "X-Stream-Scheduler-Token": API_TOKEN }, credentials: "omit", cache: "no-store" });
+  return r.ok ? URL.createObjectURL(await r.blob()) : "";
+}
+
+function clearRtThumbs() {
+  for (const v of state.rtThumbs.values()) if (v.url) URL.revokeObjectURL(v.url);
+  state.rtThumbs = new Map();
+}
+
+function renderRtThumbs() {
+  const slots = ["all", ...[0, 1, 2, 3, 4, 5, 6].map(jsToPy).filter((d) => state.rtDays.has(d)).map(String)];
+  $("#rt-thumbs").innerHTML = slots.map((slot) => {
+    const v = state.rtThumbs.get(slot), has = v && !v.remove && v.url;
+    const label = slot === "all" ? t("Todos os dias") : DOW[pyToJs(Number(slot))];
+    // A URL é sempre blob: criada aqui (nunca vem do servidor ou do usuário).
+    return `<button type="button" class="rt-thumb ${has ? "has" : ""}" data-thumb-slot="${slot}" style="${has ? `background-image:url('${v.url}')` : ""}">
+      <span class="lbl">${has ? "" : "+ "}${esc(label)}</span>
+      ${has ? `<span class="x" data-thumb-remove="${slot}" title="${t("Remover")}">✕</span>` : ""}</button>`;
+  }).join("");
+}
+
+let rtThumbSlot = null;
+$("#rt-thumbs").addEventListener("click", (e) => {
+  const rm = e.target.closest("[data-thumb-remove]");
+  if (rm) {
+    const slot = rm.dataset.thumbRemove, v = state.rtThumbs.get(slot);
+    if (v?.url) URL.revokeObjectURL(v.url);
+    state.rtThumbs.set(slot, { url: "", file: null, existing: v?.existing, remove: true });
+    renderRtThumbs(); return;
+  }
+  const tile = e.target.closest("[data-thumb-slot]");
+  if (!tile) return;
+  rtThumbSlot = tile.dataset.thumbSlot;
+  $("#rt-thumb-file").click();
+});
+$("#rt-thumb-file").addEventListener("change", (e) => {
+  const file = e.target.files[0]; e.target.value = "";
+  if (!file || !rtThumbSlot) return;
+  if (!file.type.startsWith("image/")) { toast(t("Escolha um arquivo de imagem (JPG ou PNG)"), true); return; }
+  if (file.size > 25 * 1024 * 1024) { toast(t("Imagem muito grande (máx. 25 MB)"), true); return; }
+  const old = state.rtThumbs.get(rtThumbSlot);
+  if (old?.url) URL.revokeObjectURL(old.url);
+  state.rtThumbs.set(rtThumbSlot, { url: URL.createObjectURL(file), file, existing: old?.existing, remove: false });
+  renderRtThumbs();
+});
+
+async function saveRtThumbs(id) {
+  for (const [slot, v] of state.rtThumbs) {
+    try {
+      if (v.file) {
+        const fd = new FormData(); fd.append("file", v.file);
+        await api(`/routines/${Number(id)}/thumbnails/${enc(slot)}`, { method: "PUT", body: fd });
+      } else if (v.remove && v.existing) {
+        await api(`/routines/${Number(id)}/thumbnails/${enc(slot)}`, { method: "DELETE" });
+      }
+    } catch (e) { toast(t("Miniatura não salva: {error}", { error: e.message }), true); }
+  }
+}
+
+function fillRtStreams(selected) {
+  const sel = rtForm.stream_id;
+  const opts = state.streams.map((s) => `<option value="${esc(s.id)}">${esc(s.snippet.title)} (${esc((s.cdn?.ingestionType ?? "").toUpperCase())})</option>`);
+  if (selected && !state.streams.some((s) => s.id === selected)) opts.unshift(`<option value="${esc(selected)}">${t("(chave não encontrada)")}</option>`);
+  sel.innerHTML = (opts.length ? "" : `<option value="">${t("Nenhuma chave: crie uma em Chaves e sinal")}</option>`) + opts.join("");
+  sel.value = selected || defaultKey();
+  if (sel.value === "__new__") sel.value = "";
+}
+
+async function openRoutine(r) {
+  if (!state.streams.length) await refreshSignal();
+  state.rtEditing = r;
+  rtForm.reset();
+  $("#rt-heading").textContent = r ? t("Editar rotina") : t("Nova rotina");
+  if (r) {
+    for (const k of ["name", "start_time", "title_template", "description_template", "privacy", "latency", "wait_minutes", "next_number"]) rtForm[k].value = r[k] ?? "";
+    rtForm.end_time.value = r.end_time ?? "";
+    for (const k of ["auto_stop", "enable_dvr", "made_for_kids", "enabled"]) rtForm[k].checked = !!r[k];
+    state.rtDays = new Set(r.weekdays);
+  } else {
+    rtForm.start_time.value = "19:30"; rtForm.end_time.value = "21:00";
+    rtForm.title_template.value = t("Ao vivo · {dia_semana}, {data} às {hora}");
+    state.rtDays = new Set([6]);
+  }
+  const ahead = Number(r?.ahead_hours ?? 24);
+  $("#rt-ahead").innerHTML = [...new Set([...RT_AHEAD, ahead])].sort((a, b) => a - b)
+    .map((h) => `<option value="${h}">${esc(aheadLabel(h))}</option>`).join("");
+  rtForm.ahead_hours.value = String(ahead);
+  fillRtStreams(r?.stream_id);
+  rtLastField = null;
+  clearRtThumbs();
+  renderRtDays(); renderRtThumbs(); renderRtPreview();
+  $("#dlg-routine").showModal();
+  rtForm.name.focus();
+  if (r?.thumbnails?.length) {
+    const loaded = await Promise.all(r.thumbnails.map(async (slot) => [slot, await fetchRoutineThumb(r.id, slot).catch(() => "")]));
+    if (state.rtEditing !== r) { loaded.forEach(([, u]) => u && URL.revokeObjectURL(u)); return; }  // diálogo trocou
+    for (const [slot, url] of loaded) if (!state.rtThumbs.has(slot)) state.rtThumbs.set(slot, { url, file: null, existing: true, remove: false });
+    renderRtThumbs();
+  }
+}
+
+rtForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = rtForm;
+  if (!state.rtDays.size) { toast(t("Escolha pelo menos um dia da semana"), true); return; }
+  if (!f.stream_id.value) { toast(t("Escolha a chave de transmissão"), true); return; }
+  if (f.auto_stop.checked && !f.end_time.value) { toast(t("Para encerrar automaticamente, defina o término"), true); return; }
+  const body = {
+    name: f.name.value.trim(), enabled: f.enabled.checked, weekdays: [...state.rtDays],
+    start_time: f.start_time.value, end_time: f.end_time.value || null,
+    title_template: f.title_template.value.trim(), description_template: f.description_template.value,
+    privacy: f.privacy.value, latency: f.latency.value, made_for_kids: f.made_for_kids.checked,
+    enable_dvr: f.enable_dvr.checked, stream_id: f.stream_id.value, auto_stop: f.auto_stop.checked,
+    wait_minutes: Number(f.wait_minutes.value), ahead_hours: Number(f.ahead_hours.value),
+    next_number: Number(f.next_number.value),
+  };
+  const btn = $("#rt-submit");
+  btn.disabled = true;
+  try {
+    const r = state.rtEditing;
+    const saved = await act(() => (r ? api(`/routines/${Number(r.id)}`, { method: "PUT", body }) : api("/routines", { method: "POST", body })),
+      r ? t("Rotina atualizada") : t("Rotina criada"));
+    await saveRtThumbs(saved.id);
+    $("#dlg-routine").close();
+    clearRtThumbs();
+    invalidateBroadcasts();
+    loadRoutines(true);
+  } catch { /* erro já exibido; o formulário continua aberto */ } finally { btn.disabled = false; }
+});
+
+async function deleteRoutine(id) {
+  const r = state.routines.find((x) => x.id === Number(id));
+  if (!r) return;
+  if (!confirm(t('Excluir a rotina "{name}"?\n\nO início automático das transmissões que ela já criou é cancelado. As transmissões continuam no YouTube (exclua-as em Transmissões, se quiser).', { name: r.name }))) return;
+  const res = await act(() => api(`/routines/${Number(id)}`, { method: "DELETE" }), t("Rotina excluída"));
+  if (res?.cancelled_jobs) toast(t("{n} início(s) automático(s) cancelado(s)", { n: res.cancelled_jobs }));
+  loadRoutines(true);
+}
+
+// =====================================================================
+>>>>>>> Stashed changes
 // Configurações
 // =====================================================================
 async function renderSettings() {
@@ -980,6 +1285,14 @@ const ACTIONS = {
   "delete-broadcast": (id) => deleteBroadcast(id),
   "delete-stream": (id) => deleteStream(id),
   "cancel-job": (id) => cancelJob(id),
+<<<<<<< Updated upstream
+=======
+  "reload-routines": () => loadRoutines(),
+  "new-routine": () => openRoutine(null),
+  "edit-routine": (id) => openRoutine(state.routines.find((r) => r.id === Number(id))),
+  "delete-routine": (id) => deleteRoutine(id),
+  "routine-cancel": () => { $("#dlg-routine").close(); clearRtThumbs(); },
+>>>>>>> Stashed changes
 };
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-action]");

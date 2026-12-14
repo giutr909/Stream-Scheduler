@@ -75,6 +75,144 @@ class Scheduler:
         except Exception:
             log.exception("Falha ao apagar dados antigos")
 
+<<<<<<< Updated upstream
+=======
+    # ------------------------------------------------------------- rotinas
+    def _routines_if_due(self) -> None:
+        now = time.monotonic()
+        if not self._routines_due and self._last_routine_check is not None \
+                and now - self._last_routine_check < ROUTINE_CHECK_SECONDS:
+            return
+        self._routines_due = False
+        self._last_routine_check = now
+        try:
+            self.materialize_routines()
+        except Exception:
+            log.exception("Erro processando rotinas")
+
+    def _retry_blocked(self, routine_id: int) -> bool:
+        until = self._routine_retry.get(routine_id, (0.0, 0))[0]
+        return time.monotonic() < until
+
+    def materialize_routines(self) -> int:
+        """Cria as transmissões das ocorrências que entraram na janela de antecedência.
+        Retorna quantas foram criadas."""
+        if time.monotonic() < self._quota_backoff_until:
+            return 0
+        routines = self.store.list_routines(enabled_only=True)
+        if not routines:
+            return 0
+        now = utcnow()
+        todo = []
+        for r in routines:
+            if self._retry_blocked(r["id"]):
+                continue
+            occ = occurrences(r, now, now + timedelta(hours=r["ahead_hours"]))
+            if not occ:
+                continue
+            done = self.store.handled_occurrences(r["id"], to_iso(now))
+            todo.extend((start, end, r) for start, end in occ if to_iso(start) not in done)
+        if not todo or not self.yt.is_authenticated():
+            return 0
+        todo.sort(key=lambda x: x[0])
+        created = 0
+        for start, end, r in todo[:ROUTINE_MAX_PER_PASS]:
+            if self._retry_blocked(r["id"]):
+                continue  # falhou agora há pouco neste mesmo ciclo
+            if self._create_occurrence(r["id"], start, end):
+                created += 1
+            if time.monotonic() < self._quota_backoff_until:
+                return created
+        if len(todo) > ROUTINE_MAX_PER_PASS:
+            self._routines_due = True  # o resto fica para o próximo ciclo
+        return created
+
+    def _create_occurrence(self, routine_id: int, start, end) -> bool:
+        routine = self.store.get_routine(routine_id)  # relê: pode ter sido pausada/editada agora
+        if not routine or not routine["enabled"]:
+            return False
+        reserved = self.store.reserve_run(routine_id, to_iso(start))
+        if not reserved:
+            return False
+        run_id, number = reserved
+        title = render_title(routine["title_template"], start, end, number) or routine["name"]
+        description = render_description(routine["description_template"], start, end, number)
+        try:
+            b = self.yt.create_broadcast(
+                title=title, description=description, scheduled_start=start, scheduled_end=end,
+                privacy=routine["privacy"], made_for_kids=routine["made_for_kids"], latency=routine["latency"],
+                enable_dvr=routine["enable_dvr"], auto_start=False, auto_stop=False,
+            )
+        except NotAuthenticated:
+            self.store.release_run(run_id, routine_id, number)
+            return False
+        except HttpError as e:
+            reason, msg = api_error(e)
+            message = tr("Não foi possível criar a transmissão: {error}", error=msg)
+            if 400 <= e.resp.status < 500:
+                # Recusa definitiva do YouTube: nada foi criado, pode tentar de novo depois.
+                self.store.release_run(run_id, routine_id, number)
+            else:
+                # Erro do servidor: a transmissão pode ter sido criada; não arrisca duplicar.
+                self.store.finish_run(run_id, "failed", message + " " + tr("(confira no YouTube)"))
+            self._routine_failed(routine, reason, message)
+            return False
+        except Exception as e:  # noqa: BLE001  (rede caiu no meio: mesma cautela do erro 5xx)
+            log.exception("Falha criando transmissão da rotina %s", routine_id)
+            message = tr("Não foi possível criar a transmissão: {error}", error=type(e).__name__)
+            self.store.finish_run(run_id, "failed", message + " " + tr("(confira no YouTube)"))
+            self._routine_failed(routine, "", message)
+            return False
+
+        bid = b["id"]
+        self.store.finish_run(run_id, "creating", broadcast_id=bid)
+        warning = None
+        try:
+            self.yt.bind(bid, routine["stream_id"])
+        except HttpError as e:
+            warning = tr("Transmissão criada, mas falhou ao vincular a chave: {error}", error=api_error(e)[1])
+        except Exception as e:  # noqa: BLE001
+            warning = tr("Transmissão criada, mas falhou ao vincular a chave: {error}", error=type(e).__name__)
+        thumb_warning = self._upload_routine_thumb(routine_id, bid, start)
+        if thumb_warning:
+            warning = f"{warning} · {thumb_warning}" if warning else thumb_warning
+        job = self.store.add_job(bid, title, start, end, routine["auto_stop"] and bool(end), routine["wait_minutes"])
+        self.store.finish_run(run_id, "created", warning, job_id=job["id"])
+        self.store.update_routine(routine_id, last_error=warning)
+        self.store.log(job["id"], "info", f"[{title}] " + tr('Transmissão criada pela rotina "{name}"', name=routine["name"]))
+        if warning:
+            self.store.log(job["id"], "warning", f"[{title}] {warning}")
+        self._routine_retry.pop(routine_id, None)
+        return True
+
+    def _upload_routine_thumb(self, routine_id: int, broadcast_id: str, start) -> str | None:
+        """Envia a miniatura da ocorrência (a do dia da semana tem prioridade sobre a geral).
+        Falhar aqui não impede a transmissão: retorna o aviso, ou None."""
+        thumb = self.store.routine_thumb_for(routine_id, start.astimezone().weekday())
+        if not thumb:
+            return None
+        try:
+            self.yt.set_thumbnail(broadcast_id, *thumb)
+            return None
+        except HttpError as e:
+            msg = api_error(e)[1]
+            if e.resp.status == 403:
+                msg = tr("o canal precisa ser verificado (youtube.com/verify)") + f" — {msg}"
+            return tr("Miniatura não enviada: {error}", error=msg)
+        except Exception as e:  # noqa: BLE001
+            return tr("Miniatura não enviada: {error}", error=type(e).__name__)
+
+    def _routine_failed(self, routine: dict, reason: str, message: str) -> None:
+        if reason in QUOTA_REASONS:
+            self._quota_backoff_until = time.monotonic() + QUOTA_BACKOFF_SECONDS
+        fails = self._routine_retry.get(routine["id"], (0.0, 0))[1] + 1
+        delay = min(ROUTINE_RETRY_SECONDS * 2 ** (fails - 1), ROUTINE_RETRY_MAX)
+        self._routine_retry[routine["id"]] = (time.monotonic() + delay, fails)
+        if routine.get("last_error") != message:
+            self.store.update_routine(routine["id"], last_error=message)
+            self.store.log(None, "error", f"[{routine['name']}] {message}")
+
+>>>>>>> Stashed changes
     # ----------------------------------------------------------------- tick
     def tick(self) -> None:
         jobs = self.store.active_jobs()

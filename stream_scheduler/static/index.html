@@ -209,6 +209,56 @@
   </form>
 </dialog>
 
+<<<<<<< Updated upstream
+=======
+<!-- Criar / editar rotina -->
+<dialog id="dlg-routine" class="wide">
+  <form id="routine-form" autocomplete="off">
+    <h3 class="flush" id="rt-heading">Nova rotina</h3>
+    <label class="field"><span>Nome da rotina *</span><input name="name" required maxlength="100" placeholder="Ex.: Culto de domingo"></label>
+    <div class="field"><span>Dias da semana *</span>
+      <div class="days" id="rt-days"></div>
+      <div class="quick" id="rt-day-presets"></div>
+    </div>
+    <div class="rt-row">
+      <label class="field"><span>Início *</span><input type="time" name="start_time" required></label>
+      <label class="field"><span>Término</span><input type="time" name="end_time"></label>
+    </div>
+    <label class="field"><span>Modelo do título *</span><input name="title_template" required maxlength="200"></label>
+    <label class="field"><span>Modelo da descrição</span><textarea name="description_template" rows="3" maxlength="5000"></textarea></label>
+    <div class="field"><span>Marcadores (clique para inserir no campo selecionado)</span><div class="quick" id="rt-tokens"></div></div>
+    <div class="rt-preview" id="rt-preview"></div>
+    <div class="field"><span>Miniaturas (clique para escolher a imagem)</span>
+      <div class="rt-thumbs" id="rt-thumbs"></div>
+      <span class="muted small">A miniatura do dia da semana tem prioridade sobre a de todos os dias. Imagens grandes são redimensionadas para 1280×720. O canal precisa ser verificado no YouTube para usar miniaturas.</span>
+    </div>
+    <input type="file" id="rt-thumb-file" accept="image/*" hidden>
+    <label class="field"><span>Chave de transmissão *</span><select name="stream_id" required></select></label>
+    <div class="rt-row">
+      <label class="field"><span>Privacidade</span>
+        <select name="privacy"><option value="private">Privada</option><option value="unlisted">Não listada</option><option value="public">Pública</option></select>
+      </label>
+      <label class="field"><span>Latência</span>
+        <select name="latency"><option value="normal">Normal</option><option value="low">Baixa</option><option value="ultraLow">Ultrabaixa</option></select>
+      </label>
+    </div>
+    <div class="rt-row">
+      <label class="field"><span>Criar no YouTube com antecedência de</span><select name="ahead_hours" id="rt-ahead"></select></label>
+      <label class="field"><span>Esperar sinal do encoder por até (min)</span><input type="number" name="wait_minutes" value="15" min="1" max="240"></label>
+    </div>
+    <label class="field field-narrow"><span>Próximo número do marcador {n}</span><input type="number" name="next_number" min="0" max="1000000" value="1"></label>
+    <label class="check"><input type="checkbox" name="auto_stop"> Encerrar automaticamente no horário de término</label>
+    <label class="check"><input type="checkbox" name="enable_dvr" checked> Permitir DVR (voltar a transmissão)</label>
+    <label class="check"><input type="checkbox" name="made_for_kids"> Conteúdo para crianças</label>
+    <label class="check"><input type="checkbox" name="enabled" checked> Rotina ativa</label>
+    <div class="row">
+      <button type="button" class="btn" data-action="routine-cancel">Cancelar</button>
+      <button type="submit" class="btn primary" id="rt-submit">Salvar rotina</button>
+    </div>
+  </form>
+</dialog>
+
+>>>>>>> Stashed changes
 <div id="toast"></div>
 <script src="/static/i18n.js?v=1.2.0"></script>
 <script src="/static/app.js?v=1.2.0"></script>

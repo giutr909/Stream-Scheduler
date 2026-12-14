@@ -59,7 +59,11 @@ Windows, también para SYSTEM y los administradores; en Linux, para root):
 | --- | --- | --- |
 | `client_secret.json` | La credencial OAuth que **tú** creaste en Google Cloud | Hasta que la cambies o la borres |
 | `token.bin` | El inicio de sesión de la cuenta: cifrado con DPAPI en Windows; en Linux, sin cifrar, con permiso solo para tu usuario (`0600`) | Hasta que hagas clic en **Desconectar** (el token también se revoca en Google) |
+<<<<<<< Updated upstream
 | `scheduler.db` | Programaciones (ID y título de la transmisión, horarios, estado) y el registro de eventos | Programaciones terminadas y eventos: se borran automáticamente después de **30 días**. Todo se borra al **Desconectar** |
+=======
+| `scheduler.db` | Programaciones (ID y título de la transmisión, horarios, estado), rutinas (nombre, días y horarios, plantillas de título y descripción, miniaturas que elegiste, ID de la clave y opciones de la transmisión), el historial de las transmisiones creadas por las rutinas y el registro de eventos | Programaciones terminadas, historial de las rutinas y eventos: se borran automáticamente después de **30 días**. Las rutinas se guardan hasta que las elimines. Todo se borra al **Desconectar** |
+>>>>>>> Stashed changes
 | `settings.json` | Preferencias de la app (por ahora, solo el idioma) | Hasta que borres la carpeta de datos |
 | `stream-scheduler.log` | Registro técnico para diagnóstico | Rotativo, como máximo unos 4 MB |
 | `webview/` | Caché de la ventana de la app | Hasta que borres la carpeta |
