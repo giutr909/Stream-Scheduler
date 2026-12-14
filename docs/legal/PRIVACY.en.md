@@ -37,6 +37,7 @@ only**:
 | --- | --- |
 | Channel name and picture | Show which account is connected |
 | Live broadcasts (title, description, times, privacy, status, thumbnail) | List, create, edit, start, end and delete broadcasts |
+| Channel playlists (name and privacy) and whether the broadcast is in each one | Show the playlists for you to choose and add the broadcast to or remove it from them |
 | Stream keys and signal health | Show the encoder signal, link keys and display the data needed to set up the encoder |
 | Thumbnails you choose | Upload the broadcast picture (the image is re-encoded as JPEG, without EXIF/GPS) |
 
@@ -58,7 +59,7 @@ SYSTEM and administrators; on Linux, to root):
 | --- | --- | --- |
 | `client_secret.json` | The OAuth credential **you** created in Google Cloud | Until you replace or delete it |
 | `token.bin` | The account sign-in: encrypted with DPAPI on Windows; on Linux, unencrypted, readable only by your user (`0600`) | Until you click **Disconnect** (the token is also revoked at Google) |
-| `scheduler.db` | Schedules (broadcast ID and title, times, status), routines (name, days and times, title and description templates, thumbnails you chose, key ID and broadcast options), the history of broadcasts created by routines, and the event log | Finished schedules, routine history and events: deleted automatically after **30 days**. Routines stay until you delete them. Everything is deleted on **Disconnect** |
+| `scheduler.db` | Schedules (broadcast ID and title, times, status), routines (name, days and times, title and description templates, thumbnails you chose, key ID, playlist IDs and broadcast options), the history of broadcasts created by routines, and the event log | Finished schedules, routine history and events: deleted automatically after **30 days**. Routines stay until you delete them. Everything is deleted on **Disconnect** |
 | `settings.json` | App preferences (currently only the language) | Until you delete the data folder |
 | `stream-scheduler.log` | Technical log for troubleshooting | Rotating, about 4 MB at most |
 | `webview/` | App window cache | Until you delete the folder |

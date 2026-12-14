@@ -38,6 +38,7 @@ Con tu autorización (alcance `youtube.force-ssl`), la app lee y modifica, **sol
 | --- | --- |
 | Nombre y foto del canal | Mostrar qué cuenta está conectada |
 | Transmisiones en vivo (título, descripción, horarios, privacidad, estado, miniatura) | Listar, crear, editar, iniciar, finalizar y eliminar transmisiones |
+| Listas de reproducción del canal (nombre y privacidad) y si la transmisión está en cada una | Mostrar las listas para que elijas y agregar o quitar la transmisión de ellas |
 | Claves de transmisión y estado de la señal | Mostrar la señal del codificador, vincular claves y mostrar los datos para configurar el codificador |
 | Miniaturas que eliges | Subir la imagen de la transmisión (la imagen se vuelve a guardar en JPEG, sin EXIF/GPS) |
 
@@ -59,7 +60,7 @@ Windows, también para SYSTEM y los administradores; en Linux, para root):
 | --- | --- | --- |
 | `client_secret.json` | La credencial OAuth que **tú** creaste en Google Cloud | Hasta que la cambies o la borres |
 | `token.bin` | El inicio de sesión de la cuenta: cifrado con DPAPI en Windows; en Linux, sin cifrar, con permiso solo para tu usuario (`0600`) | Hasta que hagas clic en **Desconectar** (el token también se revoca en Google) |
-| `scheduler.db` | Programaciones (ID y título de la transmisión, horarios, estado), rutinas (nombre, días y horarios, plantillas de título y descripción, miniaturas que elegiste, ID de la clave y opciones de la transmisión), el historial de las transmisiones creadas por las rutinas y el registro de eventos | Programaciones terminadas, historial de las rutinas y eventos: se borran automáticamente después de **30 días**. Las rutinas se guardan hasta que las elimines. Todo se borra al **Desconectar** |
+| `scheduler.db` | Programaciones (ID y título de la transmisión, horarios, estado), rutinas (nombre, días y horarios, plantillas de título y descripción, miniaturas que elegiste, ID de la clave, IDs de las listas y opciones de la transmisión), el historial de las transmisiones creadas por las rutinas y el registro de eventos | Programaciones terminadas, historial de las rutinas y eventos: se borran automáticamente después de **30 días**. Las rutinas se guardan hasta que las elimines. Todo se borra al **Desconectar** |
 | `settings.json` | Preferencias de la app (por ahora, solo el idioma) | Hasta que borres la carpeta de datos |
 | `stream-scheduler.log` | Registro técnico para diagnóstico | Rotativo, como máximo unos 4 MB |
 | `webview/` | Caché de la ventana de la app | Hasta que borres la carpeta |

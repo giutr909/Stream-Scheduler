@@ -60,6 +60,10 @@ hardware…); o app só cuida da agenda e das transições da transmissão no Yo
 - **Editar a transmissão**: título, descrição, horários, privacidade, latência, DVR, conteúdo
   para crianças, auto-start/auto-stop do YouTube e troca de chave.
 - **Miniatura**: arraste ou escolha uma imagem. Imagens grandes viram JPG 1280×720 com menos de 2 MB.
+- **Playlists**: escolha em quais playlists do canal cada transmissão entra (ou sai), também nas
+  rotinas.
+- **Chat**: as opções de chat (replay, modo lento, quem pode conversar, reações) não existem na API
+  do YouTube; o botão **Studio** de cada transmissão abre a página certa do YouTube Studio.
 - **Início automático** no horário: espera o sinal do encoder e coloca no ar (passando por
   "testing" quando preciso). **Encerramento automático** opcional no término.
 - **Rotinas (transmissões recorrentes)**: "toda terça e quinta, das 20:00 às 21:30". O app cria
@@ -67,7 +71,7 @@ hardware…); o app só cuida da agenda e das transições da transmissão no Yo
   **título e a descrição são gerados por modelo**, com marcadores como `{data}`, `{hora}`,
   `{dia_semana}` e `{n}` (número sequencial): `Live Semanal #{n} — {data}` vira
   `Live Semanal #43 — 15/12/2026`. **Miniatura** geral da rotina ou uma diferente para cada dia da
-  semana.
+  semana. **Editar a rotina atualiza as transmissões que ela já criou**, sem excluir nada.
 - **Hora oficial pela internet**: NTP.br (Hora Legal Brasileira), com Google, pool.ntp.org e HTTPS
   como alternativas. Todo agendamento usa essa hora, não o relógio do PC.
 - Log de eventos e histórico de agendamentos.
@@ -153,12 +157,12 @@ Por isso a opção "Iniciar com o Windows" vem recomendada.
 ## Rotinas (transmissões recorrentes)
 
 Uma rotina é a receita de uma transmissão que se repete: dias da semana, horário de início e de
-término, modelo de título e de descrição, chave, privacidade e latência.
+término, modelo de título e de descrição, chave, privacidade, latência, miniaturas e playlists.
 
 1. A cada minuto o app confere as rotinas ativas (só no banco local, sem gastar cota).
 2. Quando uma ocorrência entra na **antecedência** da rotina (1 hora a 7 dias; padrão 1 dia), o app
    cria a transmissão no YouTube com o título e a descrição gerados, vincula a chave, envia a
-   miniatura e agenda o início automático (e o encerramento, se marcado).
+   miniatura, põe nas playlists e agenda o início automático (e o encerramento, se marcado).
 3. No horário, ela segue o fluxo normal do [início automático](#como-o-início-automático-funciona).
 
 | Marcador (pt) | en | es | Exemplo |
@@ -184,16 +188,25 @@ do app. Os horários são do fuso configurado no computador.
   (EXIF/GPS). Exige miniaturas personalizadas liberadas no canal; se o envio falhar, a transmissão é
   criada mesmo assim, o app tenta de novo depois de 3 e de 15 minutos e o aviso aparece na rotina.
 - Para **pular uma data**, exclua a transmissão daquela data em **Transmissões**: a rotina não a
-  recria sozinha. **↻ Recriar** traz de volta as datas futuras cujas transmissões foram excluídas
+  recria sozinha. **Recriar** traz de volta as datas futuras cujas transmissões foram excluídas
   (no app ou no YouTube Studio), sem duplicar as que ainda existem.
-- Editar a rotina vale para as próximas transmissões criadas; as já criadas não mudam.
+- **Editar a rotina** vale para as próximas transmissões e, com a opção **Aplicar as mudanças às
+  transmissões que esta rotina já criou** (marcada por padrão), também para as que já existem no
+  YouTube: título e descrição gerados de novo, horário, privacidade, latência, DVR, chave,
+  miniatura, playlists e o início/encerramento automático, **sem excluir nada**. As que já estão
+  começando não mudam; as de um dia tirado da rotina ficam como estão. Mudar o horário nunca cria
+  uma segunda transmissão na mesma data. Custa cerca de 51 unidades de cota por transmissão
+  atualizada (mais 50 para trocar a chave e 50 para reenviar a miniatura).
+- Uma rotina recém-salva espera alguns segundos antes de criar transmissões, para as miniaturas
+  chegarem antes.
 
 ## Limites
 
 - **Cota da API**: 10.000 unidades/dia por projeto do Google Cloud. Uma consulta de lista custa 1
   unidade; criar, editar, vincular, transicionar, excluir ou enviar miniatura custa 50. O monitor de
   sinal gasta 1 unidade a cada 20 s, só com a janela visível. Cada transmissão criada por uma rotina
-  custa cerca de 100 unidades (criar + vincular a chave), ou 150 com miniatura. Para proteger a cota, o app cria no máximo
+  custa cerca de 100 unidades (criar + vincular a chave), ou 150 com miniatura, mais 51 por
+  playlist (conferir + adicionar). Para proteger a cota, o app cria no máximo
   5 transmissões por minuto, espera cada vez mais entre tentativas que falharam (10 min a 6 h) e
   pausa as rotinas por 1 h quando o YouTube avisa que a cota acabou.
 - **Rotinas**: até 50 rotinas, com antecedência máxima de 7 dias.
@@ -269,6 +282,7 @@ stream_scheduler/
   storage.py                   SQLite: agendamentos, rotinas e log
   i18n.py                      idiomas (pt-BR, en, es) das mensagens do servidor e da bandeja
   static/                      interface (index.html, app.js, i18n.js, app.css)
+    fonts/                     fonte Inter (SIL OFL 1.1) embutida, com a licença
 build/
   build.py                     gera o .exe e o instalador (Windows)
   linux/build_deb.py           gera o pacote .deb (Ubuntu/Debian)

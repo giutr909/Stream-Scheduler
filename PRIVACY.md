@@ -36,6 +36,7 @@ Com a sua autorização (escopo `youtube.force-ssl`), o app lê e altera, **só 
 | Transmissões ao vivo (título, descrição, horários, privacidade, status, miniatura) | Listar, criar, editar, iniciar, encerrar e excluir transmissões |
 | Chaves de transmissão e saúde do sinal | Mostrar o sinal do encoder, vincular chaves e exibir os dados para configurar o encoder |
 | Miniaturas que você escolhe | Enviar a foto da transmissão (a imagem é regravada em JPEG, sem EXIF/GPS) |
+| Playlists do canal (nome e privacidade) e se a transmissão está em cada uma | Mostrar as playlists para você escolher e pôr ou tirar a transmissão delas |
 
 O app não acessa vídeos comuns, comentários, inscritos, dados financeiros nem nenhuma outra conta.
 O uso dessas informações segue a [Política de Privacidade do Google](https://policies.google.com/privacy),
@@ -56,7 +57,7 @@ SYSTEM e aos administradores; no Linux, ao root):
 | --- | --- | --- |
 | `client_secret.json` | A credencial OAuth que **você** criou no Google Cloud | Até você trocar ou apagar |
 | `token.bin` | O login da conta: cifrado com DPAPI no Windows; no Linux, sem cifra, com permissão só do seu usuário (`0600`) | Até você clicar em **Desconectar** (o token também é revogado no Google) |
-| `scheduler.db` | Agendamentos (ID e título da transmissão, horários, estado), rotinas (nome, dias e horários, modelos de título e descrição, miniaturas escolhidas por você, ID da chave e opções da transmissão), o histórico das transmissões criadas pelas rotinas e o log de eventos | Agendamentos encerrados, histórico das rotinas e eventos: apagados automaticamente após **30 dias**. As rotinas ficam até você excluí-las. Tudo é apagado ao **Desconectar** |
+| `scheduler.db` | Agendamentos (ID e título da transmissão, horários, estado), rotinas (nome, dias e horários, modelos de título e descrição, miniaturas escolhidas por você, ID da chave, IDs das playlists e opções da transmissão), o histórico das transmissões criadas pelas rotinas e o log de eventos | Agendamentos encerrados, histórico das rotinas e eventos: apagados automaticamente após **30 dias**. As rotinas ficam até você excluí-las. Tudo é apagado ao **Desconectar** |
 | `settings.json` | Preferências do app (por enquanto, só o idioma) | Até você apagar a pasta de dados |
 | `stream-scheduler.log` | Registro técnico para diagnóstico | Rotativo, no máximo cerca de 4 MB |
 | `webview/` | Cache da janela do app | Até você apagar a pasta |

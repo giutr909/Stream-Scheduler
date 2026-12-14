@@ -57,6 +57,7 @@ CREATE TABLE IF NOT EXISTS routines (
     wait_minutes         INTEGER NOT NULL DEFAULT 15,
     ahead_hours          INTEGER NOT NULL DEFAULT 24,
     next_number          INTEGER NOT NULL DEFAULT 1,
+    playlist_ids         TEXT    NOT NULL DEFAULT '',   -- "PLa,PLb": playlists onde cada transmissão entra
     last_error           TEXT,
     created_at           TEXT    NOT NULL,
     updated_at           TEXT    NOT NULL
@@ -91,8 +92,10 @@ JOB_FIELDS = {"title", "start_at", "end_at", "auto_stop", "wait_minutes", "state
 ROUTINE_FIELDS = {
     "name", "enabled", "weekdays", "start_time", "end_time", "title_template", "description_template", "privacy",
     "latency", "made_for_kids", "enable_dvr", "stream_id", "auto_stop", "wait_minutes", "ahead_hours",
-    "next_number", "last_error",
+    "next_number", "last_error", "playlist_ids",
 }
+# Colunas acrescentadas depois da primeira versão da tabela (bancos antigos ganham com ALTER TABLE).
+_ROUTINE_MIGRATIONS = {"playlist_ids": "TEXT NOT NULL DEFAULT ''"}
 _ROUTINE_BOOLS = ("enabled", "made_for_kids", "enable_dvr", "auto_stop")
 
 
@@ -111,6 +114,7 @@ def _routine(row) -> dict | None:
     for k in _ROUTINE_BOOLS:
         d[k] = bool(d[k])
     d["weekdays"] = [int(x) for x in d["weekdays"].split(",") if x != ""]
+    d["playlist_ids"] = [x for x in (d.get("playlist_ids") or "").split(",") if x]
     return d
 
 
@@ -121,6 +125,8 @@ def _routine_values(fields: dict) -> dict:
             out[k] = int(bool(out[k]))
     if "weekdays" in out:
         out["weekdays"] = ",".join(str(int(d)) for d in sorted(set(out["weekdays"])))
+    if "playlist_ids" in out:
+        out["playlist_ids"] = ",".join(dict.fromkeys(out["playlist_ids"]))  # sem repetidas, na ordem
     return out
 
 
@@ -132,6 +138,10 @@ class Store:
         self._lock = threading.Lock()
         with self._lock:
             self._conn.executescript(SCHEMA)
+            cols = {r[1] for r in self._conn.execute("PRAGMA table_info(routines)")}
+            for col, decl in _ROUTINE_MIGRATIONS.items():
+                if col not in cols:
+                    self._conn.execute(f"ALTER TABLE routines ADD COLUMN {col} {decl}")
             # Criação interrompida (app fechado no meio): não tenta de novo para não duplicar
             # uma transmissão que talvez já exista no YouTube.
             self._conn.execute(
@@ -237,7 +247,9 @@ class Store:
         unknown = set(fields) - ROUTINE_FIELDS
         if unknown:
             raise ValueError(f"Campos inválidos: {unknown}")
-        values = {**_routine_values(fields), "updated_at": to_iso(utcnow())}
+        values = _routine_values(fields)
+        if set(fields) - {"last_error"}:  # só o aviso/erro do agendador não conta como edição
+            values["updated_at"] = to_iso(utcnow())
         cols = ", ".join(f"{k} = ?" for k in values)
         return self._update(f"UPDATE routines SET {cols} WHERE id = ?", (*values.values(), routine_id)) > 0
 
@@ -325,6 +337,23 @@ class Store:
         return [dict(r) for r in self._all(
             "SELECT * FROM routine_runs WHERE routine_id = ? AND occurrence_at > ? AND state != 'creating'"
             " ORDER BY occurrence_at", (routine_id, after))]
+
+    def move_run(self, run_id: int, occurrence_at: str) -> bool:
+        """Muda o horário registrado de uma ocorrência (rotina com horário alterado).
+        Retorna False se já existe outra ocorrência registrada nesse horário."""
+        with self._lock:
+            try:
+                n = self._conn.execute("UPDATE routine_runs SET occurrence_at = ? WHERE id = ?",
+                                       (occurrence_at, run_id)).rowcount
+            except sqlite3.IntegrityError:
+                self._conn.rollback()
+                return False
+            self._conn.commit()
+            return n > 0
+
+    def touch_routine(self, routine_id: int) -> None:
+        """Marca a rotina como recém-alterada (o agendador espera alguns segundos antes de usá-la)."""
+        self._update("UPDATE routines SET updated_at = ? WHERE id = ?", (to_iso(utcnow()), routine_id))
 
     def forget_run(self, run_id: int) -> None:
         """Apaga o registro de uma ocorrência: a rotina volta a criar a transmissão dessa data."""

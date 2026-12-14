@@ -1,6 +1,6 @@
 # Manual do Stream Scheduler
 
-Versão 1.3.0 · atualizado em 14/12/2026
+Versão 1.4.0 · atualizado em 14/12/2026
 
 ## Sumário
 
@@ -47,7 +47,7 @@ O Stream Scheduler é um app para Windows que agenda, inicia e encerra transmiss
 
 **Para instalar:**
 
-1. Dê dois cliques em `StreamScheduler-Setup-1.3.0.exe`. Não é preciso ser administrador.
+1. Dê dois cliques em `StreamScheduler-Setup-1.4.0.exe`. Não é preciso ser administrador.
 2. Se aparecer a tela azul "O Windows protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso aparece porque o instalador não tem assinatura digital.
 3. Escolha o idioma da instalação: português (Brasil), inglês ou espanhol. Ele também será o idioma do app (dá para trocar depois em **Configurações → Idioma**).
 4. Aceite a licença (GNU GPL v3) e leia os **Termos de Uso**. Eles explicam que você é o responsável pelos dados que trata com o app (LGPD) e que os dados enviados ao YouTube ficam sob a responsabilidade do Google.
@@ -212,6 +212,10 @@ Escolha a chave para onde o encoder vai enviar o vídeo. Cada chave aparece com 
 
 Para não ir ao ar antes da hora, deixe **Auto-start do YouTube** desmarcado e use o agendador do app.
 
+**Playlists:** marque as playlists do canal em que a transmissão deve entrar. Ao editar, as caixas já vêm marcadas com as playlists em que ela está; desmarcar tira a transmissão da playlist. Para criar uma playlist, use o YouTube Studio e clique em **Atualizar** no app depois (ou reabra o formulário).
+
+**Chat e personalização:** chat ao vivo, replay do chat, resumo e tradução do chat, modo lento, quem pode conversar (qualquer pessoa, inscritos, aprovados) e reações ao vivo **não fazem parte da API do YouTube**: nenhum app de terceiros consegue mudar essas opções. Ajuste-as no YouTube Studio; o botão **Studio** de cada transmissão (e **Abrir no YouTube Studio**, ao editar) abre a página certa.
+
 ### Salvar
 
 Clique em **Criar transmissão**. A transmissão é criada no YouTube, a chave é vinculada, a foto é enviada e o início automático é agendado. Ela aparece em **Transmissões** e no **Calendário**.
@@ -224,7 +228,7 @@ O **Calendário** mostra o mês inteiro com todas as transmissões do canal, cad
 
 - **Agendar**: clique num dia vazio (ou no + que aparece ao passar o mouse). O formulário de nova transmissão abre com esse dia já preenchido.
 - **Editar**: clique numa transmissão para abrir o formulário de edição. Se ela já foi encerrada, abre a página dela no YouTube.
-- **Navegar**: use ‹ e › para trocar o mês e **Hoje** para voltar ao mês atual. O botão ↻ recarrega as transmissões do YouTube.
+- **Navegar**: use ‹ e › para trocar o mês e **Hoje** para voltar ao mês atual. O botão **Atualizar** recarrega as transmissões do YouTube.
 
 | Cor da transmissão | Significado |
 | --- | --- |
@@ -236,7 +240,7 @@ O ícone ⏰ antes do título indica que o app vai colocar essa transmissão no 
 
 ## Gerenciar transmissões
 
-A tela **Transmissões** lista cada transmissão num cartão com foto, status, horário, privacidade, chave, sinal do encoder e situação do agendamento. Os filtros no topo mostram **Agendadas**, **Ao vivo**, **Encerradas** ou **Todas**; **↻ Atualizar** recarrega a lista do YouTube.
+A tela **Transmissões** lista cada transmissão num cartão com foto, status, horário, privacidade, chave, sinal do encoder e situação do agendamento. Os filtros no topo mostram **Agendadas**, **Ao vivo**, **Encerradas** ou **Todas**; **Atualizar** recarrega a lista do YouTube.
 
 | Status | Significado |
 | --- | --- |
@@ -250,12 +254,13 @@ A tela **Transmissões** lista cada transmissão num cartão com foto, status, h
 
 | Botão | O que faz |
 | --- | --- |
-| ▶ Iniciar agora | Coloca no ar imediatamente. O app espera até 10 minutos pelo sinal do encoder. Antes de confirmar, avisa se a chave está sem sinal. |
-| ■ Encerrar | Termina a transmissão que está no ar. Não pode ser desfeito. |
-| ✎ Editar | Abre o formulário com os dados atuais (veja abaixo). |
-| ⏰ Agendar / Reagendar | Define ou muda só o horário em que o app inicia e encerra, sem mudar os dados da transmissão. |
-| YouTube ↗ | Abre a transmissão no navegador. |
-| 🗑 | Exclui a transmissão do YouTube e cancela o agendamento. |
+| Iniciar agora | Coloca no ar imediatamente. O app espera até 10 minutos pelo sinal do encoder. Antes de confirmar, avisa se a chave está sem sinal. |
+| Encerrar | Termina a transmissão que está no ar. Não pode ser desfeito. |
+| Editar | Abre o formulário com os dados atuais (veja abaixo). |
+| Agendar / Reagendar | Define ou muda só o horário em que o app inicia e encerra, sem mudar os dados da transmissão. |
+| YouTube | Abre a transmissão no navegador. |
+| Studio | Abre a transmissão no YouTube Studio, onde ficam as opções de chat. |
+| Lixeira | Exclui a transmissão do YouTube e cancela o agendamento. |
 
 ### Editar
 
@@ -264,6 +269,7 @@ O formulário de edição é o mesmo da criação. Você pode mudar o título, a
 - **Horário**: se o início automático estiver agendado, ele passa para o novo horário.
 - **Chave**: escolher outra chave troca o vínculo no YouTube. "Nenhuma" desvincula.
 - **Foto**: escolher uma imagem nova substitui a atual. O YouTube não permite apagar a miniatura, só trocar.
+- **Playlists**: marcar põe na playlist; desmarcar tira dela.
 - **Latência**: só pode ser mudada antes de a transmissão ir ao ar.
 
 Transmissões encerradas não podem ser editadas.
@@ -309,9 +315,9 @@ Cada rotina da lista mostra:
 
 - os dias, o horário, a chave (com o sinal do encoder) e a privacidade;
 - **Próxima:** a data da próxima transmissão e o título que ela vai ter;
-- a antecedência, se encerra sozinha, o tempo de espera e, com 🖼, as miniaturas cadastradas ("todos os dias" e os dias que têm imagem própria);
+- a antecedência, se encerra sozinha, o tempo de espera e, com o ícone de imagem, as miniaturas cadastradas ("todos os dias" e os dias que têm imagem própria);
 - **Últimas:** as datas já criadas;
-- à direita: a chave para **pausar ou ativar**, **↻ Recriar**, **Editar** e a lixeira para **excluir**.
+- à direita: a chave para **pausar ou ativar**, **Recriar**, **Editar** e a lixeira para **excluir**.
 
 ### Criar uma rotina
 
@@ -324,16 +330,18 @@ Clique em **Rotinas** no menu e depois em **+ Nova rotina**.
 3. **Início** e **Término**: o horário de cada transmissão, no fuso do computador. Se o término for menor que o início (por exemplo, 23:00 a 01:00), a transmissão passa da meia-noite. O término é opcional, mas é necessário para encerrar automaticamente.
 4. **Modelo do título** e **Modelo da descrição**: o texto de cada transmissão, com marcadores que o app troca pelos dados da data (veja a tabela abaixo). Clique num campo e depois num marcador para inseri-lo onde está o cursor.
 5. **Próximas transmissões**: a pré-visualização mostra as cinco próximas datas e o título que cada uma vai ter. Confira antes de salvar.
-6. **Miniaturas**: clique em **Todos os dias** para escolher a imagem usada em todas as transmissões da rotina. Para usar outra imagem num dia específico, clique no quadro daquele dia (aparece um quadro para cada dia marcado). A imagem do dia tem prioridade sobre a de todos os dias. O **✕** remove a imagem. Imagens grandes viram JPG 1280×720 com menos de 2 MB, e os dados da foto (como a localização do GPS) são apagados. As miniaturas só são enviadas ao YouTube se o canal for verificado ([youtube.com/verify](https://www.youtube.com/verify)).
+6. **Miniaturas**: clique em **Todos os dias** para escolher a imagem usada em todas as transmissões da rotina. Para usar outra imagem num dia específico, clique no quadro daquele dia (aparece um quadro para cada dia marcado). A imagem do dia tem prioridade sobre a de todos os dias. O **X** no canto remove a imagem. Imagens grandes viram JPG 1280×720 com menos de 2 MB, e os dados da foto (como a localização do GPS) são apagados. As miniaturas só são enviadas ao YouTube se o canal for verificado ([youtube.com/verify](https://www.youtube.com/verify)).
 7. **Chave de transmissão**: a chave em que o encoder vai enviar o sinal. Use uma chave reutilizável (todas as criadas pelo app são).
+   **Playlists**: as playlists do canal em que cada transmissão da rotina vai entrar.
 8. **Privacidade**, **Latência**, **DVR** e **Conteúdo para crianças**: as mesmas opções da transmissão avulsa, aplicadas a todas as transmissões da rotina.
 9. **Criar no YouTube com antecedência de**: quanto tempo antes do início o app cria a transmissão no YouTube (de 1 hora a 7 dias). Com 1 dia, a transmissão de domingo aparece no YouTube no sábado, e o público já pode ver o aviso "programada".
 10. **Esperar sinal do encoder por até**: o mesmo tempo de espera do início automático.
 11. **Próximo número do marcador {n}**: o número que a próxima transmissão vai receber. Se a sua live já está no episódio 42, coloque 43.
 12. **Encerrar automaticamente no horário de término**: encerra cada transmissão sozinho no término.
 13. **Rotina ativa**: desmarque para salvar a rotina sem começar a usá-la.
+14. **Aplicar as mudanças às transmissões que esta rotina já criou** (só ao editar; vem marcada): veja [Pausar, recriar, editar e excluir](#pausar-recriar-editar-e-excluir).
 
-Clique em **Salvar rotina**. Em até um minuto, as transmissões que estiverem dentro da antecedência aparecem em **Transmissões** e em **Agendamentos**.
+Clique em **Salvar rotina**. O app espera alguns segundos (para as miniaturas chegarem) e, em até um minuto, as transmissões que estiverem dentro da antecedência aparecem em **Transmissões** e em **Agendamentos**.
 
 ### Marcadores do título e da descrição
 
@@ -356,15 +364,20 @@ Os marcadores também funcionam em inglês (`{date}`, `{time}`, `{end}`, `{weekd
 ### Pausar, recriar, editar e excluir
 
 - **Pausar** (chave à direita da rotina): a rotina para de criar transmissões, e o início automático das transmissões que ela já criou é cancelado. As transmissões continuam no YouTube. Ao **reativar**, o início automático das transmissões futuras volta.
-- **Editar**: as mudanças valem para as próximas transmissões que a rotina criar. As que já foram criadas não mudam; edite-as em **Transmissões**, se precisar.
+- **Editar**: as mudanças valem para as próximas transmissões que a rotina criar. Com **Aplicar as mudanças às transmissões que esta rotina já criou** marcada (padrão), as transmissões futuras que já existem no YouTube também são atualizadas, **sem excluir nada**: título e descrição (gerados de novo, mantendo o número `{n}` de cada uma), horário, privacidade, latência, DVR, conteúdo para crianças, chave, miniatura (se você trocou alguma), playlists e o início/encerramento automático. Cuidados:
+  - transmissões que começam nos próximos 2 minutos ou que já estão entrando no ar não mudam;
+  - se você tirou um dia da semana da rotina, a transmissão já criada para aquele dia fica como está (o app avisa); exclua-a em **Transmissões**, se quiser;
+  - mudar o horário move a transmissão já criada para o novo horário do mesmo dia: nunca aparece uma segunda transmissão na mesma data;
+  - cada transmissão atualizada gasta cerca de 51 unidades de cota (mais 50 para trocar a chave e 50 para reenviar a miniatura).
+  Desmarque a opção se quiser mudar só as próximas.
 - **Excluir**: apaga a rotina e cancela o início automático das transmissões que ela criou. As transmissões continuam no YouTube; exclua-as em **Transmissões**, se quiser.
 - **Pular uma data** (feriado, por exemplo): exclua a transmissão daquela data em **Transmissões**. A rotina não cria de novo a mesma data sozinha, nem ao pausar e reativar.
-- **Recriar**: se você excluiu transmissões da rotina (no app ou no YouTube Studio) e quer de volta, clique em **↻ Recriar**. O app confere no YouTube quais transmissões futuras da rotina não existem mais e cria essas datas de novo, em até um minuto. As que ainda existem não mudam, então nada é duplicado.
-- **Trocar a miniatura da rotina** vale só para as próximas transmissões que ela criar. Para mudar a foto de uma transmissão que já existe, use **Transmissões → Editar**.
+- **Recriar**: se você excluiu transmissões da rotina (no app ou no YouTube Studio) e quer de volta, clique em **Recriar**. O app confere no YouTube quais transmissões futuras da rotina não existem mais e cria essas datas de novo, em até um minuto. As que ainda existem não mudam, então nada é duplicado.
+- **Trocar a miniatura da rotina** vale para as próximas transmissões e, com a opção de aplicar marcada, também para as que já foram criadas. Para mudar a foto de uma só transmissão, use **Transmissões → Editar**.
 
 ### Como a rotina trabalha
 
-A cada minuto o app confere as rotinas ativas. Quando a próxima data entra na antecedência, ele cria a transmissão no YouTube, vincula a chave, envia a miniatura do dia (ou a de todos os dias) e cria o agendamento de início automático. Se o YouTube recusar a miniatura, a transmissão é criada mesmo assim, e o app tenta enviar a miniatura de novo depois de 3 e de 15 minutos (logo depois de criada, a transmissão às vezes ainda não aceita miniatura). Se ainda assim não der, o aviso com a resposta do YouTube fica na rotina; envie a foto em **Transmissões → Editar**. A partir daí, tudo segue como em [Como o início automático funciona](#como-o-início-automático-funciona).
+A cada minuto o app confere as rotinas ativas. Quando a próxima data entra na antecedência, ele cria a transmissão no YouTube, vincula a chave, envia a miniatura do dia (ou a de todos os dias), põe nas playlists e cria o agendamento de início automático. Se o YouTube recusar a miniatura, a transmissão é criada mesmo assim, e o app tenta enviar a miniatura de novo depois de 3 e de 15 minutos (logo depois de criada, a transmissão às vezes ainda não aceita miniatura). Se ainda assim não der, o aviso com a resposta do YouTube fica na rotina; envie a foto em **Transmissões → Editar**. A partir daí, tudo segue como em [Como o início automático funciona](#como-o-início-automático-funciona).
 
 Na lista de rotinas, **Últimas** mostra as datas já criadas: verde quando deu certo, vermelho quando falhou (passe o mouse para ver o motivo). Se o YouTube recusar a criação, o erro aparece em vermelho na rotina e no **Log**, e o app tenta de novo depois de 10 minutos, depois de 20, 40, e assim por diante, até 6 horas. Editar ou reativar a rotina faz o app tentar na hora.
 
@@ -403,7 +416,10 @@ A hora oficial vem do NTP.br, o serviço que distribui a Hora Legal Brasileira. 
 | Erro de cota ("quota exceeded") | O limite diário da API acabou | Aguarde a renovação, à meia-noite do horário do Pacífico (EUA). Veja [Limites e boas práticas](#limites-e-boas-práticas). |
 | "Sem hora oficial — usando relógio do PC" | A internet ou o firewall bloqueia a consulta de hora | Confira a conexão e clique no relógio para tentar de novo. Enquanto isso, o app usa o relógio do Windows. |
 | A rotina não criou a transmissão | O app estava fechado, a rotina está pausada, ou o YouTube recusou (veja o aviso vermelho na rotina) | Confira se a rotina está ativa e se o app fica aberto na bandeja. Leia o erro na rotina ou no **Log**. Depois de corrigir, edite e salve a rotina para tentar na hora. |
-| Excluí as transmissões da rotina e ela não criou de novo | De propósito: excluir uma transmissão pula aquela data | Clique em **↻ Recriar** na rotina. |
+| Excluí as transmissões da rotina e ela não criou de novo | De propósito: excluir uma transmissão pula aquela data | Clique em **Recriar** na rotina. |
+| A miniatura aparecia em branco na lista, mas estava certa no YouTube | Versões até 1.3.0 não exibiam miniaturas personalizadas (endereço com `?v=`) | Corrigido na 1.4.0. |
+| Não acho as opções de chat (replay, modo lento, só inscritos) | A API do YouTube não oferece essas opções | Ajuste no YouTube Studio pelo botão **Studio** da transmissão. |
+| "Não foi possível pôr na playlist" | Playlist excluída no YouTube ou sem permissão | Atualize a lista de playlists (reabra o formulário) e escolha de novo. |
 | "Miniatura não enviada. YouTube: The thumbnail can't be set for the specified video" | O YouTube não liberou miniaturas personalizadas para o canal conectado, ou ainda não aceitava a miniatura logo depois de criar a transmissão | Teste trocar a foto em **Transmissões → Editar**. Se der o mesmo erro, abra [youtube.com/verify](https://www.youtube.com/verify) com o **mesmo canal** conectado ao app (contas com vários canais podem estar em outro) e confira se as miniaturas personalizadas estão liberadas. |
 | Uma data da rotina aparece como falhou com "confira no YouTube" | O app ou a internet caiu no meio da criação | Veja em **Transmissões** se ela existe. Se não existir, crie-a à mão; a rotina segue normalmente nas próximas datas. |
 | Fechei a janela e o app sumiu | Ele continua na bandeja | Dê dois cliques no ícone perto do relógio do Windows (pode estar escondido na seta ^). |
@@ -428,6 +444,8 @@ Para investigar outros problemas, abra o **Log** no menu: ele registra cada pass
 | Criar, editar, excluir, vincular chave, iniciar ou encerrar | 50 unidades |
 | Enviar foto | 50 unidades |
 | Transmissão criada por uma rotina (criar + vincular chave) | cerca de 100 unidades (150 com miniatura) |
+| Pôr uma transmissão numa playlist (conferir + adicionar) | 51 unidades |
+| Atualizar uma transmissão já criada ao editar a rotina | cerca de 51 unidades (mais 50 por chave trocada e 50 por miniatura) |
 
 O monitor de sinal gasta 1 unidade a cada 20 segundos, só com a janela visível. Enquanto espera o encoder no horário de início, o agendador gasta 2 unidades a cada 15 segundos. Se a cota acabar, ela renova à meia-noite do horário do Pacífico (EUA). Conferir as rotinas não gasta cota: só a criação de cada transmissão. Para não esgotar a cota, o app cria no máximo 5 transmissões por minuto e, se o YouTube avisar que a cota acabou, pausa as rotinas por 1 hora. Você pode ter até 50 rotinas.
 

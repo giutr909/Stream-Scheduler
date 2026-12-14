@@ -279,6 +279,15 @@ _CATALOG: dict[str, tuple[str, str]] = {
     'Miniatura salva na rotina "{name}"': ('Thumbnail saved in the routine "{name}"',
                                           'Miniatura guardada en la rutina "{name}"'),
     "Miniatura não encontrada": ("Thumbnail not found", "Miniatura no encontrada"),
+    "Não foi possível pôr na playlist: {error}": ("Could not add to the playlist: {error}",
+                                                  "No se pudo agregar a la lista de reproducción: {error}"),
+    "Não foi possível atualizar a playlist: {error}": ("Could not update the playlist: {error}",
+                                                       "No se pudo actualizar la lista de reproducción: {error}"),
+    "chave: {error}": ("stream key: {error}", "clave: {error}"),
+    "miniatura: {error}": ("thumbnail: {error}", "miniatura: {error}"),
+    'Rotina "{name}": {n} transmissão(ões) já criada(s) atualizada(s)': (
+        'Routine "{name}": {n} already created broadcast(s) updated',
+        'Rutina "{name}": {n} transmisión(es) ya creada(s) actualizada(s)'),
     "Rotina excluída": ("Routine deleted", "Rutina eliminada"),
     # cliente do YouTube
     "Não parece um arquivo de credenciais OAuth do Google (client_secret)": (

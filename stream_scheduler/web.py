@@ -27,7 +27,8 @@ from .errors import UserError
 from . import i18n
 from .i18n import tr
 from .imaging import prepare_thumbnail
-from .routines import MAX_AHEAD_HOURS, MAX_ROUTINES, duration_minutes, next_occurrences, render_title
+from .routines import (MAX_AHEAD_HOURS, MAX_ROUTINES, duration_minutes, next_occurrences, occurrence_on,
+                       render_description, render_title)
 from .scheduler import Scheduler
 from .security import SecurityMiddleware, restrict_file_to_owner
 from .storage import Store
@@ -113,6 +114,7 @@ class StrictModel(BaseModel):
 
 
 StreamRef = Annotated[str, Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+PlaylistIds = Annotated[list[StreamRef], Field(default_factory=list, max_length=20)]
 
 
 class BroadcastIn(StrictModel):
@@ -131,6 +133,7 @@ class BroadcastIn(StrictModel):
     schedule_start: bool = True
     schedule_stop: bool = False
     wait_minutes: int = Field(15, ge=1, le=240)
+    playlist_ids: PlaylistIds
 
     @model_validator(mode="after")
     def _check(self):
@@ -160,6 +163,9 @@ class BroadcastUpdate(StrictModel):
     schedule_start: bool | None = None
     schedule_stop: bool = False
     wait_minutes: int = Field(15, ge=1, le=240)
+    # Playlists: a tela manda só a diferença em relação ao que o YouTube informou.
+    playlists_add: PlaylistIds
+    playlists_remove: PlaylistIds
 
 
 class StreamIn(StrictModel):
@@ -196,6 +202,7 @@ class RoutineIn(StrictModel):
     wait_minutes: int = Field(15, ge=1, le=240)
     ahead_hours: int = Field(24, ge=1, le=MAX_AHEAD_HOURS)
     next_number: int = Field(1, ge=0, le=1_000_000)
+    playlist_ids: PlaylistIds
 
     @model_validator(mode="after")
     def _check(self):
@@ -205,6 +212,12 @@ class RoutineIn(StrictModel):
         if self.auto_stop and not self.end_time:
             raise ValueError(tr("Encerramento automático exige horário de término"))
         return self
+
+
+class RoutineUpdate(RoutineIn):
+    # Levar as mudanças para as transmissões que a rotina já criou no YouTube (sem excluir nada).
+    apply_existing: bool = False
+    thumbs_changed: bool = False  # a tela trocou miniaturas: reenviar às transmissões já criadas
 
 
 class RoutinePreviewIn(StrictModel):
@@ -249,6 +262,17 @@ def _bind_stream(broadcast_id: str, title: str, stream_id: str | None, create: b
         store.log(None, "info", tr("Chave de transmissão criada: {name}", name=s["snippet"]["title"]))
     yt.bind(broadcast_id, stream_id or None)
     return stream_id
+
+
+def _update_playlists(video_id: str, add: list[str], remove: list[str]) -> list[str]:
+    """Põe/tira o vídeo das playlists. Retorna os avisos de falha (não interrompe o resto)."""
+    errors = []
+    for pid, fn in [*((p, yt.add_to_playlist) for p in add), *((p, yt.remove_from_playlist) for p in remove)]:
+        try:
+            fn(pid, video_id)
+        except HttpError as e:
+            errors.append(api_error(e)[1])
+    return [tr("Não foi possível atualizar a playlist: {error}", error="; ".join(errors))] if errors else []
 
 
 KEY_PLACEHOLDER = "{chave}"
@@ -496,6 +520,7 @@ def create_broadcast(data: BroadcastIn):
             _bind_stream(b["id"], data.title, data.stream_id, data.create_stream)
         except HttpError as e:
             warnings.append(tr("Transmissão criada, mas falhou ao criar/vincular a chave: {error}", error=api_error(e)[1]))
+    warnings += _update_playlists(b["id"], data.playlist_ids, [])
 
     job = None
     if data.schedule_start:
@@ -533,6 +558,8 @@ def update_broadcast(broadcast_id: YtId, data: BroadcastUpdate):
             _bind_stream(broadcast_id, title, data.stream_id, data.create_stream)
         except HttpError as e:
             warnings.append(tr("Dados salvos, mas falhou ao trocar a chave: {error}", error=api_error(e)[1]))
+    warnings += _update_playlists(broadcast_id, data.playlists_add,
+                                  [p for p in data.playlists_remove if p not in data.playlists_add])
 
     start = parse_iso(b["snippet"]["scheduledStartTime"])
     end = parse_iso(b["snippet"]["scheduledEndTime"]) if b["snippet"].get("scheduledEndTime") else None
@@ -550,6 +577,12 @@ def update_broadcast(broadcast_id: YtId, data: BroadcastUpdate):
                                  end_at=to_iso(end) if end else None)
 
     return {"broadcast": yt.get_broadcast(broadcast_id) or b, "warnings": warnings}
+
+
+@app.get("/api/broadcasts/{broadcast_id}/playlists")
+def broadcast_playlists(broadcast_id: YtId):
+    """Em quais playlists do canal a transmissão está (1 unidade de cota por playlist)."""
+    return [p["id"] for p in yt.list_playlists() if yt.playlist_items_of(p["id"], broadcast_id)]
 
 
 @app.post("/api/broadcasts/{broadcast_id}/thumbnail")
@@ -596,6 +629,13 @@ def start_now(broadcast_id: YtId, wait_minutes: Annotated[int, Query(ge=1, le=24
     store.log(job["id"], "info", f"[{job['title']}] " + tr("Início imediato solicitado"))
     scheduler.wake()
     return job
+
+
+# ---------------------------------------------------------------- playlists
+@app.get("/api/playlists")
+def list_playlists():
+    return [{"id": p["id"], "title": p["snippet"]["title"], "privacy": p.get("status", {}).get("privacyStatus")}
+            for p in yt.list_playlists()]
 
 
 # ------------------------------------------------------------------ streams
@@ -721,17 +761,111 @@ def create_routine(data: RoutineIn):
 
 
 @app.put("/api/routines/{routine_id}")
-def update_routine(routine_id: RoutineId, data: RoutineIn):
+def update_routine(routine_id: RoutineId, data: RoutineUpdate):
     old = _get_routine(routine_id)
     if data.stream_id != old["stream_id"]:
         _check_stream(data.stream_id)
-    fields = data.model_dump()
-    store.update_routine(routine_id, **fields, last_error=None)
+    fields = data.model_dump(exclude={"apply_existing", "thumbs_changed"})
+    with scheduler.routine_lock:
+        store.update_routine(routine_id, **fields, last_error=None)
+        new = store.get_routine(routine_id)
+        plan = _plan_existing(new) if data.apply_existing else []
     if old["enabled"] and not data.enabled:
         _pause_routine_jobs(routine_id)
     store.log(None, "info", tr('Rotina atualizada: "{name}"', name=data.name))
-    scheduler.routine_changed(routine_id)
-    return _routine_view(store.get_routine(routine_id))
+    applied = None
+    try:
+        if data.apply_existing:
+            applied = _apply_existing(old, new, plan, data.thumbs_changed)
+    finally:
+        scheduler.routine_changed(routine_id)
+    return {**_routine_view(store.get_routine(routine_id)), "applied": applied}
+
+
+APPLY_MARGIN = timedelta(minutes=2)  # transmissões prestes a começar não são mexidas
+
+
+def _plan_existing(r: dict) -> list[dict]:
+    """Transmissões futuras já criadas pela rotina e o novo horário de cada uma.
+    Roda com scheduler.routine_lock: o registro da ocorrência já muda de horário aqui, então o
+    agendador nunca cria uma segunda transmissão para a mesma data."""
+    now = utcnow()
+    plan = []
+    for run in store.future_runs(r["id"], to_iso(now + APPLY_MARGIN)):
+        if run["state"] != "created" or not run["broadcast_id"]:
+            continue
+        job = store.get_job(run["job_id"]) if run["job_id"] else None
+        if job and job["state"] in ("starting", "live"):
+            continue  # já está entrando no ar
+        occ = parse_iso(run["occurrence_at"])
+        local_day = occ.astimezone().date()
+        item = {"run": run, "job": job, "start": occ, "keep_day": local_day.weekday() not in r["weekdays"]}
+        if item["keep_day"]:
+            plan.append(item)
+            continue
+        start, end = occurrence_on(r, local_day)
+        if start != occ and (start <= now + APPLY_MARGIN or not store.move_run(run["id"], to_iso(start))):
+            # Novo horário já passou ou colide com outra ocorrência: o início fica como estava.
+            start, end = occ, (occ + (end - start) if end else None)
+        item.update(start=start, end=end)
+        plan.append(item)
+    return plan
+
+
+def _apply_existing(old: dict, r: dict, plan: list[dict], thumbs_changed: bool) -> dict:
+    """Leva as configurações atuais da rotina às transmissões que ela já criou, sem excluí-las:
+    título, descrição, horário, privacidade, latência, DVR, conteúdo para crianças, chave,
+    miniatura, playlists e o agendamento do início/encerramento automático."""
+    res = {"updated": 0, "kept": 0, "errors": []}
+    add = [p for p in r["playlist_ids"] if p not in old["playlist_ids"]]
+    remove = [p for p in old["playlist_ids"] if p not in r["playlist_ids"]]
+    for item in plan:
+        if item["keep_day"]:
+            res["kept"] += 1  # dia tirado da rotina: a transmissão fica como está (exclua se quiser)
+            continue
+        run, job, start, end = item["run"], item["job"], item["start"], item["end"]
+        bid = run["broadcast_id"]
+        title = render_title(r["title_template"], start, end, run["number"]) or r["name"]
+        try:
+            yt.update_broadcast(
+                bid, title=title, description=render_description(r["description_template"], start, end, run["number"]),
+                scheduled_start=start, scheduled_end=end, clear_end=end is None, privacy=r["privacy"],
+                made_for_kids=r["made_for_kids"], latency=r["latency"], enable_dvr=r["enable_dvr"],
+            )
+        except (HttpError, UserError) as e:
+            msg = api_error(e)[1] if isinstance(e, HttpError) else str(e)
+            res["errors"].append(f"{fmt_local(start)}: {msg}")
+            continue
+        problems = []
+        if r["stream_id"] != old["stream_id"]:
+            try:
+                yt.bind(bid, r["stream_id"])
+            except HttpError as e:
+                problems.append(tr("chave: {error}", error=api_error(e)[1]))
+        if thumbs_changed:
+            thumb = store.routine_thumb_for(r["id"], start.astimezone().weekday())
+            if thumb:
+                try:
+                    yt.set_thumbnail(bid, *thumb)
+                except HttpError as e:
+                    problems.append(tr("miniatura: {error}", error=api_error(e)[1]))
+        problems += _update_playlists(bid, add, remove)
+        if job and job["state"] == "pending":
+            store.update_job(job["id"], expected_state="pending", title=title, start_at=to_iso(start),
+                             end_at=to_iso(end) if end else None, auto_stop=r["auto_stop"] and bool(end),
+                             wait_minutes=r["wait_minutes"])
+        res["updated"] += 1
+        if problems:
+            res["errors"].append(f"{fmt_local(start)}: " + "; ".join(problems))
+    if res["updated"] or res["errors"]:
+        store.log(None, "warning" if res["errors"] else "info",
+                  tr('Rotina "{name}": {n} transmissão(ões) já criada(s) atualizada(s)', name=r["name"], n=res["updated"])
+                  + "".join(f" · {e}" for e in res["errors"]))
+    return res
+
+
+def fmt_local(dt: datetime) -> str:
+    return dt.astimezone().strftime("%Y-%m-%d %H:%M")
 
 
 @app.put("/api/routines/{routine_id}/enabled")
@@ -758,6 +892,7 @@ async def put_routine_thumb(routine_id: RoutineId, slot: ThumbSlot, file: Upload
     raw = await _read_limited(file, MAX_THUMB_UPLOAD, tr("Imagem"))
     data, mimetype = await asyncio.to_thread(prepare_thumbnail, raw)
     store.set_routine_thumb(routine_id, slot, data, mimetype)
+    store.touch_routine(routine_id)
     store.log(None, "info", tr('Miniatura salva na rotina "{name}"', name=r["name"]))
     return {"ok": True, "thumbnails": store.routine_thumb_slots().get(routine_id, [])}
 
@@ -774,6 +909,7 @@ def get_routine_thumb(routine_id: RoutineId, slot: ThumbSlot):
 def delete_routine_thumb(routine_id: RoutineId, slot: ThumbSlot):
     _get_routine(routine_id)
     store.delete_routine_thumb(routine_id, slot)
+    store.touch_routine(routine_id)
     return {"ok": True, "thumbnails": store.routine_thumb_slots().get(routine_id, [])}
 
 

@@ -51,6 +51,15 @@ def _license_of(dist: metadata.Distribution) -> str:
     return "; ".join(classifiers) or "veja o texto abaixo"
 
 
+FONT_DIR = ROOT / "stream_scheduler" / "static" / "fonts"
+
+
+def bundled_font_notice() -> list[str]:
+    """Fonte embutida na interface (não é pacote Python): Inter, SIL Open Font License 1.1."""
+    return ["=" * 78 + "\nInter (fonte da interface, stream_scheduler/static/fonts)\nLicença: OFL-1.1\n" + "=" * 78,
+            (FONT_DIR / "OFL.txt").read_text(encoding="utf-8").strip()]
+
+
 def main() -> None:
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "dist" / "THIRD-PARTY-NOTICES.txt"
     roots = [_name(line) for line in (ROOT / "requirements.txt").read_text(encoding="utf-8").splitlines()
@@ -74,6 +83,7 @@ def main() -> None:
                 except OSError:
                     pass
         parts.append("\n\n".join(texts) if texts else "(o pacote não traz arquivo de licença; veja os metadados acima)")
+    parts += bundled_font_notice()
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n\n".join(parts) + "\n", encoding="utf-8")
     print(f"Avisos de terceiros: {out}", file=sys.stderr)

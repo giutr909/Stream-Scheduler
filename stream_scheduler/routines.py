@@ -100,6 +100,13 @@ def occurrences(routine: dict, after: datetime, until: datetime, limit: int = 10
     return out
 
 
+def occurrence_on(routine: dict, day: date) -> tuple[datetime, datetime | None]:
+    """Início e término (UTC) da rotina numa data local, com os horários atuais da rotina."""
+    start = _local(day, parse_hhmm(routine["start_time"]))
+    dur = duration_minutes(routine["start_time"], routine.get("end_time"))
+    return start, start + timedelta(minutes=dur) if dur else None
+
+
 def next_occurrences(routine: dict, now: datetime, count: int = 5) -> list[tuple[datetime, datetime | None]]:
     return occurrences(routine, now, now + timedelta(days=7 * count + 1), limit=count)
 

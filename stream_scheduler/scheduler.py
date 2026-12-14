@@ -38,6 +38,7 @@ ROUTINE_MAX_PER_PASS = 5  # no máximo 5 transmissões criadas por ciclo (proteg
 ROUTINE_RETRY_SECONDS = 600  # após uma falha: 10 min, 20 min, 40 min... até 6 h
 ROUTINE_RETRY_MAX = 6 * 3600
 QUOTA_BACKOFF_SECONDS = 3600  # cota da API esgotada: rotinas param por 1 h
+ROUTINE_SETTLE_SECONDS = 10  # rotina recém-salva: espera as miniaturas chegarem antes de criar
 THUMB_RETRY_DELAYS = (180, 900)  # miniatura recusada logo após criar: tenta de novo em 3 e 15 min
 QUOTA_REASONS = {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"}
 
@@ -58,6 +59,8 @@ class Scheduler:
         self._quota_backoff_until = 0.0
         # transmissão -> (rotina, reserva, dia da semana, tentativa, quando tentar)
         self._thumb_retry: dict[str, tuple[int, int, int, int, float]] = {}
+        # Reservar uma ocorrência e mudar o horário das já criadas (web.py) nunca acontecem juntos.
+        self.routine_lock = threading.Lock()
 
     # ------------------------------------------------------------ lifecycle
     def start(self) -> None:
@@ -133,6 +136,9 @@ class Scheduler:
         for r in routines:
             if self._retry_blocked(r["id"]):
                 continue
+            if self._settling(r):
+                self._routines_due = True  # confere de novo no próximo ciclo
+                continue
             occ = occurrences(r, now, now + timedelta(hours=r["ahead_hours"]))
             if not occ:
                 continue
@@ -153,11 +159,18 @@ class Scheduler:
             self._routines_due = True  # o resto fica para o próximo ciclo
         return created
 
+    @staticmethod
+    def _settling(routine: dict) -> bool:
+        return (utcnow() - parse_iso(routine["updated_at"])).total_seconds() < ROUTINE_SETTLE_SECONDS
+
     def _create_occurrence(self, routine_id: int, start, end) -> bool:
-        routine = self.store.get_routine(routine_id)  # relê: pode ter sido pausada/editada agora
-        if not routine or not routine["enabled"]:
-            return False
-        reserved = self.store.reserve_run(routine_id, to_iso(start))
+        with self.routine_lock:
+            routine = self.store.get_routine(routine_id)  # relê: pode ter sido pausada/editada agora
+            if not routine or not routine["enabled"] or self._settling(routine):
+                return False
+            if occurrences(routine, start - timedelta(seconds=1), start) != [(start, end)]:
+                return False  # horário/dias mudaram desde a lista desta passada
+            reserved = self.store.reserve_run(routine_id, to_iso(start))
         if not reserved:
             return False
         run_id, number = reserved
@@ -200,8 +213,9 @@ class Scheduler:
         except Exception as e:  # noqa: BLE001
             warning = tr("Transmissão criada, mas falhou ao vincular a chave: {error}", error=type(e).__name__)
         thumb_warning = self._upload_routine_thumb(routine_id, bid, start.astimezone().weekday(), run_id)
-        if thumb_warning:
-            warning = f"{warning} · {thumb_warning}" if warning else thumb_warning
+        for extra in (thumb_warning, self._add_to_playlists(routine["playlist_ids"], bid)):
+            if extra:
+                warning = f"{warning} · {extra}" if warning else extra
         job = self.store.add_job(bid, title, start, end, routine["auto_stop"] and bool(end), routine["wait_minutes"])
         self.store.finish_run(run_id, "created", warning, job_id=job["id"])
         self.store.update_routine(routine_id, last_error=warning)
@@ -231,6 +245,18 @@ class Scheduler:
             self._thumb_retry[broadcast_id] = (routine_id, run_id, weekday, attempt + 1, due)
             return tr("Miniatura não enviada; o app tenta de novo em alguns minutos. YouTube: {error}", error=msg)
         return tr("Miniatura não enviada. YouTube: {error}", error=msg)
+
+    def _add_to_playlists(self, playlist_ids: list[str], broadcast_id: str) -> str | None:
+        """Coloca a transmissão nas playlists da rotina. Retorna o aviso de falha, ou None."""
+        errors = []
+        for pid in playlist_ids:
+            try:
+                self.yt.add_to_playlist(pid, broadcast_id)
+            except HttpError as e:
+                errors.append(api_error(e)[1])
+            except Exception as e:  # noqa: BLE001
+                errors.append(type(e).__name__)
+        return tr("Não foi possível pôr na playlist: {error}", error="; ".join(errors)) if errors else None
 
     def _thumb_retries_if_due(self) -> None:
         now = time.monotonic()

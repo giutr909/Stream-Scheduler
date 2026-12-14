@@ -6,8 +6,8 @@ Só a versão mais recente recebe correções de segurança.
 
 | Versão | Suporte |
 | --- | --- |
-| 1.3.x | ✅ |
-| < 1.3 | ❌ |
+| 1.4.x | ✅ |
+| < 1.4 | ❌ |
 
 ## Como reportar uma vulnerabilidade
 
@@ -72,6 +72,15 @@ para o modo `serve`.
 - Miniaturas das rotinas passam pela mesma validação das miniaturas avulsas (formato, resolução,
   regravação em JPEG sem metadados) antes de serem guardadas. São lidas só pela API local, com o
   token, e mostradas na janela como `blob:`.
+- Playlists: IDs no mesmo padrão `[A-Za-z0-9_-]`, no máximo 20 por transmissão ou rotina. Antes de
+  adicionar, o app confere se o vídeo já está na playlist (não repete itens).
+- Editar uma rotina e aplicar às transmissões já criadas muda o horário registrado de cada data sob
+  a mesma trava usada pelo agendador para reservar datas, então a mesma data nunca vira duas
+  transmissões. Uma rotina recém-salva só cria transmissões depois de alguns segundos.
+- Endereços de miniaturas vindos da API só são exibidos se forem de `i.ytimg.com` (com a versão
+  `?v=` opcional), porque entram num estilo CSS.
+- A fonte da interface (Inter, SIL OFL 1.1) e os ícones (SVG) vêm dentro do app: a janela não
+  carrega nada de servidores de fontes ou de ícones.
 
 ### Navegador
 

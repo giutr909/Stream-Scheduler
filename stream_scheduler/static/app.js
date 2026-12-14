@@ -15,6 +15,8 @@ const state = {
   cal: null, mini: null,
   routines: [], rtEditing: null, rtDays: new Set(),
   rtThumbs: new Map(),  // slot ("all" ou "0".."6") -> { url, file, existing, remove }
+  playlists: null,  // playlists do canal (buscadas quando um formulário precisa)
+  edPlaylists: new Set(), edPlaylistsOrig: null, rtPlaylists: new Set(),
 };
 let editorReturnView = "broadcasts";
 
@@ -62,6 +64,30 @@ const API_TOKEN = (() => {
 
 const enc = encodeURIComponent;
 
+// ---- ícones (SVG embutido; nada de emoji, que muda de cara em cada sistema)
+const ICONS = {
+  refresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>',
+  calendar: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  play: '<path d="M7 4.5v15l12-7.5z" fill="currentColor"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5" fill="currentColor"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  external: '<path d="M15 3h6v6M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+  trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6"/>',
+  alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/>',
+  repeat: '<path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+  close: '<path d="M18 6 6 18M6 6l12 12"/>',
+  playlist: '<path d="M3 6h13M3 12h13M3 18h8"/><path d="M18 15v6M15 18h6"/>',
+  studio: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+};
+const ic = (name) => `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] ?? ""}</svg>`;
+// Ícones do HTML estático: <i data-ic="refresh"></i>
+const fillIcons = (root = document) => $$("i[data-ic]", root).forEach((el) => { el.outerHTML = ic(el.dataset.ic); });
+// Página da transmissão no YouTube Studio (chat e outras opções que a API não oferece).
+const studioUrl = (id) => `https://studio.youtube.com/video/${enc(id)}/livestreaming`;
+
 async function api(path, opts = {}) {
   const isForm = opts.body instanceof FormData;
   const headers = { "X-Stream-Scheduler-Token": API_TOKEN };
@@ -97,12 +123,13 @@ async function act(fn, okMsg) {
 
 const activeJobFor = (id) => state.jobs.find((j) => j.broadcast_id === id && ACTIVE_JOB.includes(j.state));
 // Só aceita miniaturas servidas pelo YouTube (a URL vai para dentro de um estilo CSS).
-const SAFE_THUMB = /^https:\/\/i[0-9]?\.ytimg\.com\/[A-Za-z0-9_\-./]+$/;
+// Miniaturas personalizadas vêm com a versão no fim (…/hqdefault.jpg?v=6b203b90).
+const SAFE_THUMB = /^https:\/\/i[0-9]?\.ytimg\.com\/[A-Za-z0-9_\-./]+(\?v=[A-Za-z0-9]{1,32})?$/;
 const thumbUrl = (b) => {
   const t = b.snippet.thumbnails || {};
   const url = (t.maxres || t.standard || t.high || t.medium || t.default || {}).url;
   if (!url || !SAFE_THUMB.test(url)) return "";
-  return url + (state.thumbBust[b.id] ? `?t=${Number(state.thumbBust[b.id])}` : "");
+  return url + (state.thumbBust[b.id] ? `${url.includes("?") ? "&" : "?"}t=${Number(state.thumbBust[b.id])}` : "");
 };
 
 // =====================================================================
@@ -368,24 +395,25 @@ function renderBroadcasts() {
       <div class="info">
         <div class="title" title="${esc(b.snippet.title)}">${esc(b.snippet.title)}</div>
         <div class="meta">
-          <span>🗓 <b>${fmt(b.snippet.scheduledStartTime)}</b>${b.snippet.scheduledEndTime ? ` – ${fmtTime(b.snippet.scheduledEndTime)}` : ""}</span>
+          <span>${ic("calendar")} <b>${fmt(b.snippet.scheduledStartTime)}</b>${b.snippet.scheduledEndTime ? ` – ${fmtTime(b.snippet.scheduledEndTime)}` : ""}</span>
           <span>${esc(privLabel(b.status.privacyStatus))}</span>
-          <span>🔑 ${sid ? esc(streamName(sid) ?? t("chave vinculada")) : t("nenhuma chave")}</span>
+          <span>${ic("key")} ${sid ? esc(streamName(sid) ?? t("chave vinculada")) : t("nenhuma chave")}</span>
           ${!ended ? sigHtml(sid) : ""}
         </div>
         <div class="meta meta-job">
-          ${job ? `<span class="pill ${job.state}">⏰ ${jobLabel(job.state)}</span><span class="small">${esc(job.message ?? "")}</span>`
+          ${job ? `<span class="pill ${job.state}">${ic("clock")} ${jobLabel(job.state)}</span><span class="small">${esc(job.message ?? "")}</span>`
                 : !ended && !onAir ? `<span class="small">${t("Sem início automático")}</span>` : ""}
           ${b.contentDetails?.enableAutoStart ? `<span class="small">${t("auto-start do YouTube ativo")}</span>` : ""}
         </div>
       </div>
       <div class="actions">
-        ${!ended && !onAir ? `<button class="btn small blue" data-action="start-now" data-arg="${esc(b.id)}">▶ ${t("Iniciar agora")}</button>` : ""}
-        ${onAir ? `<button class="btn small primary" data-action="end" data-arg="${esc(b.id)}">■ ${t("Encerrar")}</button>` : ""}
-        ${!ended ? `<button class="btn small" data-action="edit" data-arg="${esc(b.id)}">✎ ${t("Editar")}</button>` : ""}
-        ${!ended && !onAir ? `<button class="btn small" data-action="schedule" data-arg="${esc(b.id)}">⏰ ${job ? t("Reagendar") : t("Agendar")}</button>` : ""}
-        <a class="btn small" href="https://www.youtube.com/watch?v=${enc(b.id)}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
-        ${!onAir ? `<button class="btn small" data-action="delete-broadcast" data-arg="${esc(b.id)}" title="${t("Excluir")}">🗑</button>` : ""}
+        ${!ended && !onAir ? `<button class="btn small blue" data-action="start-now" data-arg="${esc(b.id)}">${ic("play")} ${t("Iniciar agora")}</button>` : ""}
+        ${onAir ? `<button class="btn small primary" data-action="end" data-arg="${esc(b.id)}">${ic("stop")} ${t("Encerrar")}</button>` : ""}
+        ${!ended ? `<button class="btn small" data-action="edit" data-arg="${esc(b.id)}">${ic("edit")} ${t("Editar")}</button>` : ""}
+        ${!ended && !onAir ? `<button class="btn small" data-action="schedule" data-arg="${esc(b.id)}">${ic("clock")} ${job ? t("Reagendar") : t("Agendar")}</button>` : ""}
+        <a class="btn small" href="https://www.youtube.com/watch?v=${enc(b.id)}" target="_blank" rel="noopener noreferrer">${ic("external")} YouTube</a>
+        <a class="btn small" href="${studioUrl(b.id)}" target="_blank" rel="noopener noreferrer" title="${t("Chat e outras opções que a API do YouTube não oferece")}">${ic("studio")} Studio</a>
+        ${!onAir ? `<button class="btn small icon-only" data-action="delete-broadcast" data-arg="${esc(b.id)}" title="${t("Excluir")}" aria-label="${t("Excluir")}">${ic("trash")}</button>` : ""}
       </div>
     </div>`;
   }).join("");
@@ -494,7 +522,7 @@ function renderBigCalendar() {
       ${(evs[k] || []).map((b) => {
         const life = b.status.lifeCycleStatus, job = activeJobFor(b.id);
         return `<div class="ev ${esc(life)}" data-id="${esc(b.id)}" title="${esc(b.snippet.title)} — ${esc(lifeLabel(life))}">
-          <span class="t">${timeKey(new Date(b.snippet.scheduledStartTime))}</span>${job ? "⏰ " : ""}${esc(b.snippet.title)}</div>`;
+          <span class="t">${timeKey(new Date(b.snippet.scheduledStartTime))}</span>${job ? ic("clock") : ""}${esc(b.snippet.title)}</div>`;
       }).join("")}
     </div>`;
   }).join("")}</div>`;
@@ -523,9 +551,49 @@ function shiftMonth(c, delta) {
 }
 
 // =====================================================================
+// Playlists
+// =====================================================================
+let playlistsReq = null;
+function loadPlaylists() {
+  playlistsReq ||= api("/playlists").then((list) => { state.playlists = list; return list; })
+    .catch((e) => { playlistsReq = null; throw e; });
+  return playlistsReq;
+}
+
+// selected: Set de ids, alterado direto pelas caixas. status: "loading", mensagem de erro ou "".
+function renderPlaylistPicker(el, selected, status = "") {
+  if (status === "loading") { el.innerHTML = `<span class="muted small">${t("Carregando playlists…")}</span>`; return; }
+  if (status) { el.innerHTML = `<span class="rt-err small">${ic("alert")} ${esc(status)}</span>`; return; }
+  const list = state.playlists || [];
+  const missing = [...selected].filter((id) => !list.some((p) => p.id === id));
+  const row = (id, title, extra) => `<label class="check pl"><input type="checkbox" data-pl="${esc(id)}" ${selected.has(id) ? "checked" : ""}>
+    <span class="ellipsis">${title}</span>${extra ? ` <span class="muted small">${extra}</span>` : ""}</label>`;
+  el.innerHTML = list.length || missing.length
+    ? list.map((p) => row(p.id, esc(p.title), esc(privLabel(p.privacy)))).join("")
+      + missing.map((id) => row(id, `<span class="muted">${t("(playlist não encontrada)")}</span>`, "")).join("")
+    : `<span class="muted small">${t("Nenhuma playlist no canal. Crie uma no YouTube Studio.")}</span>`;
+  el.onchange = (e) => {
+    const id = e.target.dataset?.pl; if (!id) return;
+    e.target.checked ? selected.add(id) : selected.delete(id);
+  };
+}
+
+// =====================================================================
 // Editor (criar / editar transmissão)
 // =====================================================================
 const ed = $("#ed");
+
+function loadEditorPlaylists(b) {
+  const el = $("#ed-playlists");
+  state.edPlaylists = new Set();
+  state.edPlaylistsOrig = b ? null : new Set();
+  renderPlaylistPicker(el, state.edPlaylists, "loading");
+  Promise.all([loadPlaylists(), b ? api(`/broadcasts/${enc(b.id)}/playlists`) : []]).then(([, ids]) => {
+    if (state.editing !== b) return;  // o editor foi reaberto com outra transmissão
+    if (b) { state.edPlaylistsOrig = new Set(ids); state.edPlaylists = new Set(ids); }
+    renderPlaylistPicker(el, state.edPlaylists);
+  }).catch((e) => { if (state.editing === b) renderPlaylistPicker(el, state.edPlaylists, e.message); });
+}
 
 function openEditor(b, preset = {}) {
   if (currentView() !== "editor") editorReturnView = currentView() || "broadcasts";
@@ -555,6 +623,7 @@ function openEditor(b, preset = {}) {
     $("#ed-job-state").innerHTML = job ? `${t("Agendador:")} <span class="pill ${job.state}">${jobLabel(job.state)}</span> ${esc(job.message ?? "")}` : "";
     state.edKey = state.edKeyOriginal = cd.boundStreamId || "";
     setThumbPreview(thumbUrl(b));
+    $("#ed-studio").href = studioUrl(b.id);
   } else {
     const now = officialNow();
     const date = preset.date || dateKey(now);
@@ -571,6 +640,8 @@ function openEditor(b, preset = {}) {
     state.edKey = defaultKey();
     setThumbPreview("");
   }
+  $("#ed-studio").hidden = !b;
+  loadEditorPlaylists(b);
   const sd = new Date(`${ed.start_date.value}T00:00`);
   state.mini = { year: sd.getFullYear(), month: sd.getMonth() };
   renderMini(); renderEditorKeys(); updateWhenSummary();
@@ -646,18 +717,19 @@ function updateWhenSummary() {
   const start = partsDate(ed.start_date.value, ed.start_time.value), end = partsDate(ed.end_date.value, ed.end_time.value);
   const el = $("#ed-when-summary");
   if (!start) { el.textContent = ""; return; }
-  let txt = `▶ ${fmtLong(start)}`;
+  const warn = (msg) => ` · <span class="warn-txt">${ic("alert")} ${esc(msg)}</span>`;
+  let html = esc(fmtLong(start));
   if (end) {
     const mins = Math.round((end - start) / 60000);
-    txt += mins > 0 ? " · " + t("duração {d}", { d: `${Math.floor(mins / 60)}h${pad(mins % 60)}` }) : " · ⚠ " + t("término antes do início");
+    html += mins > 0 ? " · " + esc(t("duração {d}", { d: `${Math.floor(mins / 60)}h${pad(mins % 60)}` })) : warn(t("término antes do início"));
   }
   const diff = start - officialNow();
-  if (diff < 0 && !state.editing) txt += " · ⚠ " + t("horário no passado");
+  if (diff < 0 && !state.editing) html += warn(t("horário no passado"));
   else if (diff > 0) {
     const h = Math.floor(diff / 3600000), d = Math.floor(h / 24);
-    txt += " · " + t("começa em {x}", { x: d ? `${d}d ${h % 24}h` : h ? `${h}h ${Math.floor(diff / 60000) % 60}min` : `${Math.ceil(diff / 60000)} min` });
+    html += " · " + esc(t("começa em {x}", { x: d ? `${d}d ${h % 24}h` : h ? `${h}h ${Math.floor(diff / 60000) % 60}min` : `${Math.ceil(diff / 60000)} min` }));
   }
-  el.textContent = txt;
+  el.innerHTML = html;
 }
 
 // ---- escolha da chave
@@ -748,6 +820,7 @@ ed.addEventListener("submit", async (e) => {
         stream_id: state.edKey && state.edKey !== "__new__" ? state.edKey : null,
         create_stream: state.edKey === "__new__",
         schedule_start: ed.schedule_start.checked,
+        playlist_ids: [...state.edPlaylists],
       } }), t("Transmissão criada"));
       id = res.broadcast.id;
     } else {
@@ -759,6 +832,10 @@ ed.addEventListener("submit", async (e) => {
         else body.stream_id = state.edKey;
       }
       if (!running && (ed.schedule_start.checked || job)) body.schedule_start = ed.schedule_start.checked;
+      // Sem saber em quais playlists ela já está (falha ao consultar), só adiciona.
+      const orig = state.edPlaylistsOrig ?? new Set();
+      body.playlists_add = [...state.edPlaylists].filter((id) => !orig.has(id));
+      body.playlists_remove = state.edPlaylistsOrig ? [...orig].filter((id) => !state.edPlaylists.has(id)) : [];
       res = await act(() => api(`/broadcasts/${enc(b.id)}`, { method: "PATCH", body }), t("Transmissão atualizada"));
       id = b.id;
     }
@@ -788,7 +865,7 @@ function renderStreams() {
       <div class="top"><span class="name" title="${esc(s.snippet.title)}">${esc(s.snippet.title)}</span><span class="sig big-sig ${sig.cls}">${sig.text}</span></div>
       <div class="muted small">${esc((s.cdn?.ingestionType ?? "").toUpperCase())} · ${s.contentDetails?.isReusable ? t("reutilizável") : t("uso único")}
         ${health?.status && s.status.streamStatus === "active" ? ` · ${t("saúde:")} <b>${esc(health.status)}</b>` : ""}
-        ${health?.configurationIssues?.length ? `<br>⚠ ${esc(health.configurationIssues[0].description ?? health.configurationIssues[0].type)}` : ""}</div>
+        ${health?.configurationIssues?.length ? `<br>${ic("alert")} ${esc(health.configurationIssues[0].description ?? health.configurationIssues[0].type)}` : ""}</div>
       <div class="kv">
         <span class="muted">${t("Servidor")}</span><span class="key">${esc(addrText(s.id, ing.ingestionAddress))}</span>
         ${addrCopyBtn(s.id, ing.ingestionAddress)}
@@ -798,7 +875,7 @@ function renderStreams() {
         <span class="kv-btns"><button class="btn small" data-key-toggle="${esc(s.id)}">${state.shownKeys.has(s.id) ? t("ocultar") : t("mostrar")}</button><button class="btn small" data-key-copy="${esc(s.id)}">${t("copiar")}</button></span>
       </div>
       <div class="muted small">${uses.length ? t("Usada por: {list}", { list: uses.map((b) => esc(b.snippet.title)).join(", ") }) : t("Não vinculada a transmissões agendadas")}</div>
-      <div class="stream-foot"><button class="btn small" data-action="delete-stream" data-arg="${esc(s.id)}">🗑 ${t("Apagar chave")}</button></div>
+      <div class="stream-foot"><button class="btn small" data-action="delete-stream" data-arg="${esc(s.id)}">${ic("trash")} ${t("Apagar chave")}</button></div>
     </div>`;
   }).join("");
 }
@@ -957,29 +1034,29 @@ function renderRoutines() {
       <div class="info">
         <div class="title">${esc(r.name)} ${r.enabled ? "" : `<span class="pill">${t("Pausada")}</span>`}</div>
         <div class="meta">
-          <span>🔁 <b>${esc(daysText(r.weekdays))}</b></span>
-          <span>🕒 <b>${esc(r.start_time)}${r.end_time ? ` – ${esc(r.end_time)}` : ""}</b></span>
-          <span>🔑 ${esc(streamName(r.stream_id) ?? t("chave vinculada"))}</span>
+          <span>${ic("repeat")} <b>${esc(daysText(r.weekdays))}</b></span>
+          <span>${ic("clock")} <b>${esc(r.start_time)}${r.end_time ? ` – ${esc(r.end_time)}` : ""}</b></span>
+          <span>${ic("key")} ${esc(streamName(r.stream_id) ?? t("chave vinculada"))}</span>
           ${state.streamsAt ? sigHtml(r.stream_id) : ""}
           <span>${esc(privLabel(r.privacy))}</span>
         </div>
         <div class="meta meta-job">
-          ${r.enabled && next ? `<span>▶ ${t("Próxima:")} <b>${fmt(next.start_at)}</b> · <span class="rt-title">${esc(next.title)}</span></span>` : ""}
+          ${r.enabled && next ? `<span>${ic("play")} ${t("Próxima:")} <b>${fmt(next.start_at)}</b> · <span class="rt-title">${esc(next.title)}</span></span>` : ""}
         </div>
         <div class="meta small">
           <span>${t("Cria no YouTube {x} antes", { x: esc(aheadLabel(r.ahead_hours)) })}</span>
           ${r.auto_stop ? `<span>${t("encerra automaticamente")}</span>` : ""}
-          ${r.thumbnails?.length ? `<span>🖼 ${esc(r.thumbnails.map((s) => (s === "all" ? t("todos os dias") : DOW[pyToJs(Number(s))])).join(", "))}</span>` : ""}
+          ${r.thumbnails?.length ? `<span>${ic("image")} ${esc(r.thumbnails.map((s) => (s === "all" ? t("todos os dias") : DOW[pyToJs(Number(s))])).join(", "))}</span>` : ""}
           <span>${t("espera {n} min", { n: Number(r.wait_minutes) })}</span>
           ${runs ? `<span class="rt-runs">${t("Últimas:")} ${runs}</span>` : ""}
         </div>
-        ${r.last_error ? `<div class="rt-err small">⚠ ${esc(r.last_error)}</div>` : ""}
+        ${r.last_error ? `<div class="rt-err small">${ic("alert")} ${esc(r.last_error)}</div>` : ""}
       </div>
       <div class="actions">
         <label class="switch" title="${r.enabled ? t("Pausar rotina") : t("Ativar rotina")}"><input type="checkbox" data-rt-toggle="${Number(r.id)}" ${r.enabled ? "checked" : ""}><span></span></label>
-        <button class="btn small" data-action="recreate-routine" data-arg="${Number(r.id)}" title="${t("Criar de novo as transmissões futuras que foram excluídas no YouTube")}">↻ ${t("Recriar")}</button>
-        <button class="btn small" data-action="edit-routine" data-arg="${Number(r.id)}">✎ ${t("Editar")}</button>
-        <button class="btn small" data-action="delete-routine" data-arg="${Number(r.id)}" title="${t("Excluir")}">🗑</button>
+        <button class="btn small" data-action="recreate-routine" data-arg="${Number(r.id)}" title="${t("Criar de novo as transmissões futuras que foram excluídas no YouTube")}">${ic("refresh")} ${t("Recriar")}</button>
+        <button class="btn small" data-action="edit-routine" data-arg="${Number(r.id)}">${ic("edit")} ${t("Editar")}</button>
+        <button class="btn small icon-only" data-action="delete-routine" data-arg="${Number(r.id)}" title="${t("Excluir")}" aria-label="${t("Excluir")}">${ic("trash")}</button>
       </div>
     </div>`;
   }).join("");
@@ -1086,7 +1163,7 @@ function renderRtThumbs() {
     // A URL é sempre blob: criada aqui (nunca vem do servidor ou do usuário).
     return `<button type="button" class="rt-thumb ${has ? "has" : ""}" data-thumb-slot="${slot}" style="${has ? `background-image:url('${v.url}')` : ""}">
       <span class="lbl">${has ? "" : "+ "}${esc(label)}</span>
-      ${has ? `<span class="x" data-thumb-remove="${slot}" title="${t("Remover")}">✕</span>` : ""}</button>`;
+      ${has ? `<span class="x" data-thumb-remove="${slot}" title="${t("Remover")}">${ic("close")}</span>` : ""}</button>`;
   }).join("");
 }
 
@@ -1157,6 +1234,13 @@ async function openRoutine(r) {
     .map((h) => `<option value="${h}">${esc(aheadLabel(h))}</option>`).join("");
   rtForm.ahead_hours.value = String(ahead);
   fillRtStreams(r?.stream_id);
+  state.rtPlaylists = new Set(r?.playlist_ids ?? []);
+  const plEl = $("#rt-playlists");
+  renderPlaylistPicker(plEl, state.rtPlaylists, "loading");
+  loadPlaylists().then(() => { if (state.rtEditing === r) renderPlaylistPicker(plEl, state.rtPlaylists); })
+    .catch((e) => { if (state.rtEditing === r) renderPlaylistPicker(plEl, state.rtPlaylists, e.message); });
+  $("#rt-apply-box").hidden = !r;
+  rtForm.apply_existing.checked = true;
   rtLastField = null;
   clearRtThumbs();
   renderRtDays(); renderRtThumbs(); renderRtPreview();
@@ -1183,15 +1267,28 @@ rtForm.addEventListener("submit", async (e) => {
     privacy: f.privacy.value, latency: f.latency.value, made_for_kids: f.made_for_kids.checked,
     enable_dvr: f.enable_dvr.checked, stream_id: f.stream_id.value, auto_stop: f.auto_stop.checked,
     wait_minutes: Number(f.wait_minutes.value), ahead_hours: Number(f.ahead_hours.value),
-    next_number: Number(f.next_number.value),
+    next_number: Number(f.next_number.value), playlist_ids: [...state.rtPlaylists],
   };
   const btn = $("#rt-submit");
   btn.disabled = true;
   try {
     const r = state.rtEditing;
-    const saved = await act(() => (r ? api(`/routines/${Number(r.id)}`, { method: "PUT", body }) : api("/routines", { method: "POST", body })),
-      r ? t("Rotina atualizada") : t("Rotina criada"));
-    await saveRtThumbs(saved.id);
+    let saved;
+    if (r) {
+      // Miniaturas antes: assim as transmissões já criadas recebem a imagem nova.
+      const thumbsChanged = [...state.rtThumbs.values()].some((v) => v.file || (v.remove && v.existing));
+      await saveRtThumbs(r.id);
+      Object.assign(body, { apply_existing: f.apply_existing.checked, thumbs_changed: thumbsChanged });
+      if (body.apply_existing) toast(t("Salvando e atualizando as transmissões já criadas no YouTube…"));
+      saved = await act(() => api(`/routines/${Number(r.id)}`, { method: "PUT", body }), t("Rotina atualizada"));
+      const ap = saved.applied;
+      if (ap?.updated) toast(t("{n} transmissão(ões) já criada(s) atualizada(s) no YouTube", { n: ap.updated }));
+      if (ap?.kept) toast(t("{n} transmissão(ões) de dias tirados da rotina ficaram como estavam", { n: ap.kept }));
+      ap?.errors?.forEach((msg) => toast(msg, true));
+    } else {
+      saved = await act(() => api("/routines", { method: "POST", body }), t("Rotina criada"));
+      await saveRtThumbs(saved.id);
+    }
     $("#dlg-routine").close();
     clearRtThumbs();
     invalidateBroadcasts();
@@ -1313,6 +1410,7 @@ document.addEventListener("click", (e) => {
 (async () => {
   const info = await api("/app").catch(() => ({}));
   i18nReady(info.language);
+  fillIcons();
   buildCalendarNames();
   buildRoutineDialog();
   if (info.version) $("#app-version").textContent = `v${info.version}`;

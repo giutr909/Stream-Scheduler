@@ -341,6 +341,43 @@ class YouTubeClient:
             lambda yt: yt.liveBroadcasts().transition(broadcastStatus=status, id=broadcast_id, part="id,status")
         )
 
+    # ----------------------------------------------------------- playlists
+    def list_playlists(self) -> list[dict]:
+        """Playlists do canal conectado (até 200)."""
+        items, token = [], None
+        for _ in range(4):
+            resp = self._exec(
+                lambda yt: yt.playlists().list(part="id,snippet,status", mine=True, maxResults=50, pageToken=token)
+            )
+            items.extend(resp.get("items", []))
+            token = resp.get("nextPageToken")
+            if not token:
+                break
+        return items
+
+    def playlist_items_of(self, playlist_id: str, video_id: str) -> list[str]:
+        """Ids dos itens da playlist que apontam para o vídeo (vazio = não está nela)."""
+        resp = self._exec(
+            lambda yt: yt.playlistItems().list(part="id", playlistId=playlist_id, videoId=video_id, maxResults=50)
+        )
+        return [i["id"] for i in resp.get("items", [])]
+
+    def add_to_playlist(self, playlist_id: str, video_id: str) -> bool:
+        """Coloca o vídeo na playlist, se ainda não estiver (o YouTube aceitaria repetido).
+        Retorna True se adicionou."""
+        if self.playlist_items_of(playlist_id, video_id):
+            return False
+        body = {"snippet": {"playlistId": playlist_id, "resourceId": {"kind": "youtube#video", "videoId": video_id}}}
+        self._exec(lambda yt: yt.playlistItems().insert(part="snippet", body=body))
+        return True
+
+    def remove_from_playlist(self, playlist_id: str, video_id: str) -> int:
+        removed = 0
+        for item_id in self.playlist_items_of(playlist_id, video_id):
+            self._exec(lambda yt, i=item_id: yt.playlistItems().delete(id=i))
+            removed += 1
+        return removed
+
     # ------------------------------------------------------------- streams
     def list_streams(self) -> list[dict]:
         items, token = [], None

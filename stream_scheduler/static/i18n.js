@@ -303,6 +303,19 @@ const I18N = {
   "Nenhuma transmissão excluída: nada a recriar": ["No deleted broadcasts: nothing to recreate", "Ninguna transmisión eliminada: nada que recrear"],
   "Escolha a chave de transmissão": ["Pick the stream key", "Elige la clave de transmisión"],
   "Excluir a rotina \"{name}\"?\n\nO início automático das transmissões que ela já criou é cancelado. As transmissões continuam no YouTube (exclua-as em Transmissões, se quiser).": ["Delete the routine \"{name}\"?\n\nThe automatic start of the broadcasts it already created is cancelled. The broadcasts stay on YouTube (delete them in Broadcasts if you want).", "¿Eliminar la rutina \"{name}\"?\n\nSe cancela el inicio automático de las transmisiones que ya creó. Las transmisiones siguen en YouTube (elimínalas en Transmisiones si quieres)."],
+  "Playlists": ["Playlists", "Listas de reproducción"],
+  "Chat e personalização": ["Chat and customization", "Chat y personalización"],
+  "Chat ao vivo, replay do chat, modo lento, quem pode conversar e reações não fazem parte da API do YouTube: ajuste no YouTube Studio. Na lista de Transmissões, o botão Studio abre a página certa.": ["Live chat, chat replay, slow mode, who can chat and reactions are not part of the YouTube API: adjust them in YouTube Studio. In the Broadcasts list, the Studio button opens the right page.", "El chat en vivo, la repetición del chat, el modo lento, quién puede chatear y las reacciones no forman parte de la API de YouTube: ajústalos en YouTube Studio. En la lista de Transmisiones, el botón Studio abre la página correcta."],
+  "Abrir no YouTube Studio": ["Open in YouTube Studio", "Abrir en YouTube Studio"],
+  "Aplicar as mudanças às transmissões que esta rotina já criou": ["Apply the changes to the broadcasts this routine already created", "Aplicar los cambios a las transmisiones que esta rutina ya creó"],
+  "Título, descrição, horário, privacidade, chave, miniatura, playlists e o início automático das transmissões futuras são atualizados no YouTube, sem excluir nada. As que já estão começando não mudam; as de um dia tirado da rotina ficam como estão.": ["Title, description, time, privacy, stream key, thumbnail, playlists and the automatic start of the upcoming broadcasts are updated on YouTube, without deleting anything. Those already starting do not change; those on a day removed from the routine stay as they are.", "El título, la descripción, el horario, la privacidad, la clave, la miniatura, las listas y el inicio automático de las próximas transmisiones se actualizan en YouTube, sin eliminar nada. Las que ya están empezando no cambian; las de un día quitado de la rutina quedan como están."],
+  "Chat e outras opções que a API do YouTube não oferece": ["Chat and other options the YouTube API does not offer", "Chat y otras opciones que la API de YouTube no ofrece"],
+  "Carregando playlists…": ["Loading playlists…", "Cargando listas…"],
+  "(playlist não encontrada)": ["(playlist not found)", "(lista no encontrada)"],
+  "Nenhuma playlist no canal. Crie uma no YouTube Studio.": ["No playlists on the channel. Create one in YouTube Studio.", "No hay listas en el canal. Crea una en YouTube Studio."],
+  "Salvando e atualizando as transmissões já criadas no YouTube…": ["Saving and updating the broadcasts already created on YouTube…", "Guardando y actualizando las transmisiones ya creadas en YouTube…"],
+  "{n} transmissão(ões) já criada(s) atualizada(s) no YouTube": ["{n} already created broadcast(s) updated on YouTube", "{n} transmisión(es) ya creada(s) actualizada(s) en YouTube"],
+  "{n} transmissão(ões) de dias tirados da rotina ficaram como estavam": ["{n} broadcast(s) on days removed from the routine were left as they were", "{n} transmisión(es) de días quitados de la rutina quedaron como estaban"],
 };
 
 const _LANG_INDEX = { en: 0, es: 1 };
@@ -316,9 +329,9 @@ function t(text, vars) {
 }
 const tr = t; // alias for places where a local variable is named "t"
 
-// Translates a static text, keeping leading symbols such as "↻ " or "+ ".
+// Translates a static text, keeping a leading "+ " (icons are SVG elements, not text).
 function _translateStatic(text) {
-  const m = /^(\s*)([↻+⏰✎■▶🗑]\s*)?(.*?)(\s*)$/su.exec(text);
+  const m = /^(\s*)(\+\s*)?(.*?)(\s*)$/su.exec(text);
   if (!m || !m[3]) return text;
   const tx = t(m[3]);
   return tx === m[3] ? text : m[1] + (m[2] ?? "") + tx + m[4];

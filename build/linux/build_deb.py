@@ -188,6 +188,10 @@ def _write_third_party_notices(notices: list[tuple[str, str, str]], out_path: Pa
     for name, version, text in notices:
         parts.append("=" * 78 + f"\n{name} {version}\n" + "=" * 78)
         parts.append(text if text else "(veja os metadados do pacote no PyPI)")
+    parts += [
+        "=" * 78 + "\nInter (fonte da interface, stream_scheduler/static/fonts)\nLicença: OFL-1.1\n" + "=" * 78,
+        (ROOT / "stream_scheduler" / "static" / "fonts" / "OFL.txt").read_text(encoding="utf-8").strip(),
+    ]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n\n".join(parts) + "\n", encoding="utf-8")
 

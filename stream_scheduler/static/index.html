@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stream Scheduler</title>
 <link rel="icon" href="/static/icon.png">
-<link rel="stylesheet" href="/static/app.css?v=1.3.0">
+<link rel="stylesheet" href="/static/app.css?v=1.4.0">
 </head>
 <body class="no-auth">
 <header>
@@ -50,7 +50,7 @@
         <button data-f="all">Todas</button>
       </div>
       <div class="spacer"></div>
-      <button class="btn" data-action="reload-broadcasts">↻ Atualizar</button>
+      <button class="btn" data-action="reload-broadcasts"><i data-ic="refresh"></i> Atualizar</button>
     </div>
     <div id="bc-list" class="bc-list"></div>
   </section>
@@ -65,7 +65,7 @@
       <button class="btn" id="cal-today">Hoje</button>
       <div class="spacer"></div>
       <span class="muted small hint-wide">Clique em um dia para agendar · clique numa transmissão para editar</span>
-      <button class="btn" data-action="reload-calendar" title="Atualizar">↻ Atualizar</button>
+      <button class="btn" data-action="reload-calendar" title="Atualizar"><i data-ic="refresh"></i> Atualizar</button>
     </div>
     <div id="cal-big"></div>
   </section>
@@ -104,7 +104,7 @@
           <h3>Chave de transmissão <span class="muted small h3-note">— onde o encoder envia o sinal</span></h3>
           <div class="keys" id="ed-keys"></div>
           <div class="toolbar toolbar-tight">
-            <button type="button" class="btn small" data-action="detect">↻ Detectar chaves e sinal</button>
+            <button type="button" class="btn small" data-action="detect"><i data-ic="refresh"></i> Detectar chaves e sinal</button>
           </div>
         </div>
 
@@ -143,6 +143,15 @@
           <label class="check"><input type="checkbox" name="yt_auto_stop"> Auto-stop do YouTube</label>
           <div class="muted small">Auto-start: o YouTube vai ao ar assim que o encoder conectar, mesmo antes do horário. Auto-stop: encerra quando o encoder parar.</div>
         </div>
+        <div class="card col">
+          <h3 class="flush">Playlists</h3>
+          <div class="pl-list" id="ed-playlists"></div>
+        </div>
+        <div class="card col">
+          <h3 class="flush">Chat e personalização</h3>
+          <div class="muted small">Chat ao vivo, replay do chat, modo lento, quem pode conversar e reações não fazem parte da API do YouTube: ajuste no YouTube Studio. Na lista de Transmissões, o botão Studio abre a página certa.</div>
+          <a class="btn small fit" id="ed-studio" href="#" target="_blank" rel="noopener noreferrer" hidden><i data-ic="studio"></i> Abrir no YouTube Studio</a>
+        </div>
       </div>
 
       <div class="sticky-actions">
@@ -156,7 +165,7 @@
   <section class="view" id="view-streams">
     <div class="toolbar">
       <h2 class="view-title">Chaves e sinal do encoder</h2>
-      <button class="btn" data-action="detect">↻ Detectar</button>
+      <button class="btn" data-action="detect"><i data-ic="refresh"></i> Detectar</button>
       <span class="muted small" id="streams-updated"></span>
       <div class="spacer"></div>
       <div class="new-stream">
@@ -172,7 +181,7 @@
   <section class="view" id="view-routines">
     <div class="toolbar">
       <h2 class="view-title">Rotinas</h2>
-      <button class="btn" data-action="reload-routines">↻ Atualizar</button>
+      <button class="btn" data-action="reload-routines"><i data-ic="refresh"></i> Atualizar</button>
       <span class="muted small hint-wide">Transmissões recorrentes: o app cria cada uma no YouTube e coloca no ar no horário.</span>
       <div class="spacer"></div>
       <button class="btn primary" data-action="new-routine">+ Nova rotina</button>
@@ -184,7 +193,7 @@
   <section class="view" id="view-jobs">
     <div class="toolbar">
       <h2 class="view-title">Agendamentos</h2>
-      <button class="btn" data-action="reload-jobs">↻ Atualizar</button>
+      <button class="btn" data-action="reload-jobs"><i data-ic="refresh"></i> Atualizar</button>
       <span class="muted small">Atualiza sozinho a cada 10 s.</span>
     </div>
     <div id="jobs-table" class="table-wrap"></div>
@@ -194,7 +203,7 @@
   <section class="view" id="view-events">
     <div class="toolbar">
       <h2 class="view-title">Log</h2>
-      <button class="btn" data-action="reload-events">↻ Atualizar</button>
+      <button class="btn" data-action="reload-events"><i data-ic="refresh"></i> Atualizar</button>
     </div>
     <div id="events-table" class="table-wrap"></div>
   </section>
@@ -245,6 +254,7 @@
     </div>
     <input type="file" id="rt-thumb-file" accept="image/*" hidden>
     <label class="field"><span>Chave de transmissão *</span><select name="stream_id" required></select></label>
+    <div class="field"><span>Playlists</span><div class="pl-list" id="rt-playlists"></div></div>
     <div class="rt-row">
       <label class="field"><span>Privacidade</span>
         <select name="privacy"><option value="private">Privada</option><option value="unlisted">Não listada</option><option value="public">Pública</option></select>
@@ -262,6 +272,10 @@
     <label class="check"><input type="checkbox" name="enable_dvr" checked> Permitir DVR (voltar a transmissão)</label>
     <label class="check"><input type="checkbox" name="made_for_kids"> Conteúdo para crianças</label>
     <label class="check"><input type="checkbox" name="enabled" checked> Rotina ativa</label>
+    <div class="apply-box" id="rt-apply-box" hidden>
+      <label class="check"><input type="checkbox" name="apply_existing" checked> Aplicar as mudanças às transmissões que esta rotina já criou</label>
+      <div class="muted small">Título, descrição, horário, privacidade, chave, miniatura, playlists e o início automático das transmissões futuras são atualizados no YouTube, sem excluir nada. As que já estão começando não mudam; as de um dia tirado da rotina ficam como estão.</div>
+    </div>
     <div class="row">
       <button type="button" class="btn" data-action="routine-cancel">Cancelar</button>
       <button type="submit" class="btn primary" id="rt-submit">Salvar rotina</button>
@@ -270,7 +284,7 @@
 </dialog>
 
 <div id="toast"></div>
-<script src="/static/i18n.js?v=1.3.0"></script>
-<script src="/static/app.js?v=1.3.0"></script>
+<script src="/static/i18n.js?v=1.4.0"></script>
+<script src="/static/app.js?v=1.4.0"></script>
 </body>
 </html>

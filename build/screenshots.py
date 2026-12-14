@@ -89,7 +89,8 @@ for bid, title, caption, color, life, priv, sid, start, end in _BC:
         "snippet": {
             "title": title, "description": "",
             "scheduledStartTime": iso(*start), "scheduledEndTime": iso(*end),
-            "thumbnails": {"medium": {"url": f"https://i.ytimg.com/vi/{bid}/mqdefault.jpg"}},
+            # Miniatura personalizada: o YouTube acrescenta a versão (?v=...) no fim da URL.
+            "thumbnails": {"medium": {"url": f"https://i.ytimg.com/vi/{bid}/mqdefault.jpg?v=6b203b90"}},
         },
         "status": {"lifeCycleStatus": life, "privacyStatus": priv, "selfDeclaredMadeForKids": False},
         "contentDetails": {"boundStreamId": sid, "enableAutoStart": False, "enableAutoStop": False,
@@ -98,6 +99,10 @@ for bid, title, caption, color, life, priv, sid, start, end in _BC:
 
 CHANNEL = {"id": "UC-exemplo", "title": "Estúdio Ao Vivo",
            "thumbnail": "https://yt3.googleusercontent.com/exemplo-avatar=s88"}
+
+
+PLAYLISTS = [("PL-cultos", "Cultos ao vivo", "public"), ("PL-lives", "Lives semanais", "public"),
+             ("PL-ensaios", "Ensaios", "unlisted")]
 
 
 class FakeYouTube:
@@ -130,6 +135,13 @@ class FakeYouTube:
 
     def get_stream_key(self, sid):
         return "xxxx-xxxx-xxxx-xxxx-xxxx"
+
+    def list_playlists(self):
+        return [{"id": pid, "snippet": {"title": title}, "status": {"privacyStatus": priv}}
+                for pid, title, priv in PLAYLISTS]
+
+    def playlist_items_of(self, playlist_id, video_id):
+        return []
 
     def __getattr__(self, name):  # criar, editar, excluir...: não usados nos prints
         def refuse(*_a, **_k):
@@ -249,7 +261,8 @@ def _seed_routines(store) -> None:
     culto = store.add_routine(
         name="Culto de Domingo", weekdays=[6], start_time="19:00", end_time="20:30",
         title_template="Culto de Domingo · {data} às {hora}", description_template="Culto ao vivo — {dia_semana}, {data}.",
-        privacy="public", stream_id="stream-obs", auto_stop=True, wait_minutes=15, ahead_hours=48, next_number=58)
+        privacy="public", stream_id="stream-obs", auto_stop=True, wait_minutes=15, ahead_hours=48, next_number=58,
+        playlist_ids=["PL-cultos"])
     live = store.add_routine(
         name="Live Semanal", weekdays=[1, 3], start_time="20:00", end_time="21:30",
         title_template="Live Semanal #{n} — {dia_semana}, {dia}/{mes}", privacy="public", stream_id="stream-obs",
@@ -277,7 +290,7 @@ SCENES = [
     # arquivo, tela, altura da janela (px CSS; a largura é 1280 e a escala 1.5 => 1920 px)
     ("01-setup.png", "setup", 840),
     ("02-transmissoes.png", "broadcasts", 820),
-    ("03-nova-transmissao.png", "new", 960),
+    ("03-nova-transmissao.png", "new", 1240),
     ("04-calendario.png", "calendar", 820),
     ("05-chaves-sinal.png", "streams", 800),
     ("06-agendamentos.png", "jobs", 760),
@@ -347,6 +360,8 @@ def _fill_editor(page) -> None:
     page.set_input_files("#ed-thumb-file", files=[{
         "name": "capa.png", "mimeType": "image/png",
         "buffer": thumbnail("Novo Estúdio", "Live de lançamento", (124, 58, 237))}])
+    page.wait_for_selector("#ed-playlists input[data-pl]")
+    page.check("#ed-playlists input[data-pl='PL-lives']")
     page.click("#ed-heading")  # tira o foco dos campos
 
 
@@ -367,6 +382,8 @@ def _fill_routine(page) -> None:
         page.evaluate(f"rtThumbSlot = '{slot}'")
         page.set_input_files("#rt-thumb-file", files=[{"name": "capa.png", "mimeType": "image/png",
                                                         "buffer": thumbnail(cap, sub, color)}])
+    page.wait_for_selector("#rt-playlists input[data-pl]")
+    page.check("#rt-playlists input[data-pl='PL-cultos']")
     page.click("#rt-heading")
     page.wait_for_timeout(700)  # pré-visualização (com espera de digitação)
 

@@ -7,6 +7,41 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.4.0] - 2026-12-14
+
+Playlists, edição de rotinas que atualiza as transmissões já criadas e interface com fonte e ícones
+próprios.
+
+### Adicionado
+
+- **Playlists**: ao criar ou editar uma transmissão, escolha em quais playlists do canal ela entra
+  (desmarcar tira da playlist). Nas rotinas, cada transmissão criada já entra nas playlists
+  escolhidas. Antes de adicionar, o app confere se o vídeo já está na playlist, para não repetir.
+- **Editar a rotina atualiza as transmissões que ela já criou**, sem excluir nada (opção marcada por
+  padrão ao salvar): título e descrição gerados de novo, horário, privacidade, latência, DVR,
+  conteúdo para crianças, chave, miniatura, playlists e o agendamento do início/encerramento
+  automático. Transmissões que já estão começando não mudam; as de um dia tirado da rotina ficam
+  como estão (e são informadas). Mudar o horário nunca gera uma segunda transmissão na mesma data.
+- Botão **Studio** em cada transmissão e cartão **Chat e personalização** no editor: as opções de
+  chat (chat ao vivo, replay, resumo, tradução, modo lento, quem pode conversar, reações) não
+  existem na API do YouTube e só podem ser ajustadas no YouTube Studio; o botão abre a página certa.
+
+### Corrigido
+
+- Miniaturas personalizadas não apareciam na lista de transmissões: o YouTube acrescenta a versão
+  da imagem no fim do endereço (`...jpg?v=...`) e o filtro de segurança do app recusava esse formato.
+- Rotina recém-criada podia criar a primeira transmissão antes de as miniaturas terminarem de
+  subir (ficava sem miniatura). Agora o app espera alguns segundos depois de salvar a rotina.
+
+### Alterado
+
+- **Fonte única e de código aberto**: Inter (SIL Open Font License 1.1), embutida no app, para todos
+  os textos, inclusive relógio e chaves (números tabulares, zero cortado). Antes a fonte dependia
+  do sistema (Segoe UI no Windows, outra no Linux). Licença em `THIRD-PARTY-NOTICES.txt`.
+- **Sem emojis**: os ícones da interface são SVG desenhados no próprio app, iguais em qualquer
+  sistema.
+- Prints da documentação refeitos.
+
 ## [1.3.0] - 2026-12-14
 
 Rotinas: transmissões recorrentes com título automático.
@@ -37,7 +72,7 @@ Rotinas: transmissões recorrentes com título automático.
   tem prioridade). As imagens são regravadas em JPEG 1280×720 sem metadados e enviadas ao criar cada
   transmissão; se o YouTube recusar (canal não verificado), a transmissão é criada mesmo assim e o
   aviso aparece na rotina.
-- **↻ Recriar** na rotina: cria de novo as datas futuras cujas transmissões foram excluídas (no app
+- **Recriar** na rotina: cria de novo as datas futuras cujas transmissões foram excluídas (no app
   ou no YouTube Studio), sem duplicar as que ainda existem; o agendamento da transmissão excluída é
   cancelado.
 - Miniatura recusada logo após criar a transmissão: nova tentativa depois de 3 e de 15 minutos. A
@@ -99,6 +134,7 @@ Primeira versão pública.
 - Token OAuth cifrado com DPAPI e revogado no Google ao desconectar.
 - `pip-audit` obrigatório no build.
 
-[Não lançado]: https://github.com/giutr909/Stream-Scheduler/compare/v1.3.0...HEAD
+[Não lançado]: https://github.com/giutr909/Stream-Scheduler/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/giutr909/Stream-Scheduler/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/giutr909/Stream-Scheduler/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/giutr909/Stream-Scheduler/releases/tag/v1.2.0
