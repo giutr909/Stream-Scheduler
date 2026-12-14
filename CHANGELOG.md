@@ -7,16 +7,35 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.3.0] - 2026-12-14
+
+Rotinas: transmissões recorrentes com título automático.
+
 ### Alterado
 
+- Desempenho: índices novos no banco (agendamentos por transmissão e por início, eventos por data),
+  que aceleram a limpeza diária e as consultas por transmissão; o relógio do topo não é redesenhado
+  com a janela minimizada.
+- Desempenho: com o login expirado (ex.: credencial em modo de teste), o app tenta renovar o token
+  no máximo uma vez por minuto, em vez de a cada ciclo do agendador e a cada consulta da tela.
 - Novo ícone (calendário azul com símbolo de transmissão), diferente do logotipo do YouTube, como
   pedem as diretrizes de marca do Google.
-- **Desconectar** (na interface e em `run.py logout`) agora também apaga os agendamentos e o log
-  salvos no computador.
+- **Desconectar** (na interface e em `run.py logout`) agora também apaga os agendamentos, as rotinas
+  e o log salvos no computador.
 - Licença declarada como GPL-3.0-only também no pacote `.deb`.
 
 ### Adicionado
 
+- **Rotinas (transmissões recorrentes)**: dias da semana, horário de início e de término, chave,
+  privacidade e latência. O app cria cada transmissão no YouTube com antecedência configurável
+  (1 hora a 7 dias), vincula a chave e agenda o início (e, se marcado, o encerramento) automático.
+  Título e descrição vêm de modelos com marcadores (`{data}`, `{hora}`, `{fim}`, `{dia_semana}`,
+  `{dia}`, `{mes}`, `{mes_nome}`, `{ano}` e o número sequencial `{n}`), com pré-visualização das
+  próximas transmissões. Rotinas podem ser pausadas (o início automático das já criadas é suspenso
+  e volta ao reativar), editadas e excluídas. Nova tela **Rotinas** e API `/api/routines`.
+- Proteções das rotinas: cada data é reservada antes de chamar a API (nunca duplica), no máximo 5
+  criações por minuto, nova tentativa com espera crescente e pausa de 1 h com cota esgotada.
+- Prints `08-rotinas.png` e `09-nova-rotina.png` e o capítulo "Rotinas" no manual.
 - **Inglês e espanhol**, além do português: interface, mensagens do agendador, bandeja e
   instalador. O idioma vem do instalador (ou do Windows/Linux) e pode ser trocado em
   **Configurações → Idioma** (gravado em `settings.json` na pasta de dados).
@@ -71,5 +90,6 @@ Primeira versão pública.
 - Token OAuth cifrado com DPAPI e revogado no Google ao desconectar.
 - `pip-audit` obrigatório no build.
 
-[Não lançado]: https://github.com/giutr909/Stream-Scheduler/compare/v1.2.0...HEAD
+[Não lançado]: https://github.com/giutr909/Stream-Scheduler/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/giutr909/Stream-Scheduler/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/giutr909/Stream-Scheduler/releases/tag/v1.2.0

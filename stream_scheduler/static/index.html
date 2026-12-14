@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stream Scheduler</title>
 <link rel="icon" href="/static/icon.png">
-<link rel="stylesheet" href="/static/app.css?v=1.2.0">
+<link rel="stylesheet" href="/static/app.css?v=1.3.0">
 </head>
 <body class="no-auth">
 <header>
@@ -26,6 +26,7 @@
   <button data-view="broadcasts" title="Transmissões"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/></svg><span class="lbl">Transmissões</span></button>
   <button data-view="calendar" title="Calendário"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg><span class="lbl">Calendário</span></button>
   <button data-view="streams" title="Chaves e sinal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/></svg><span class="lbl">Chaves e sinal</span></button>
+  <button data-view="routines" title="Rotinas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span class="lbl">Rotinas</span></button>
   <button data-view="jobs" title="Agendamentos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span class="lbl">Agendamentos</span></button>
   <button data-view="events" title="Log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="lbl">Log</span></button>
   <button data-view="settings" title="Configurações"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span class="lbl">Configurações</span></button>
@@ -167,6 +168,18 @@
     <div id="streams-grid" class="stream-grid"></div>
   </section>
 
+  <!-- ============ Rotinas ============ -->
+  <section class="view" id="view-routines">
+    <div class="toolbar">
+      <h2 class="view-title">Rotinas</h2>
+      <button class="btn" data-action="reload-routines">↻ Atualizar</button>
+      <span class="muted small hint-wide">Transmissões recorrentes: o app cria cada uma no YouTube e coloca no ar no horário.</span>
+      <div class="spacer"></div>
+      <button class="btn primary" data-action="new-routine">+ Nova rotina</button>
+    </div>
+    <div id="routines-list" class="rt-list"></div>
+  </section>
+
   <!-- ============ Agendamentos ============ -->
   <section class="view" id="view-jobs">
     <div class="toolbar">
@@ -209,8 +222,50 @@
   </form>
 </dialog>
 
+<!-- Criar / editar rotina -->
+<dialog id="dlg-routine" class="wide">
+  <form id="routine-form" autocomplete="off">
+    <h3 class="flush" id="rt-heading">Nova rotina</h3>
+    <label class="field"><span>Nome da rotina *</span><input name="name" required maxlength="100" placeholder="Ex.: Culto de domingo"></label>
+    <div class="field"><span>Dias da semana *</span>
+      <div class="days" id="rt-days"></div>
+      <div class="quick" id="rt-day-presets"></div>
+    </div>
+    <div class="rt-row">
+      <label class="field"><span>Início *</span><input type="time" name="start_time" required></label>
+      <label class="field"><span>Término</span><input type="time" name="end_time"></label>
+    </div>
+    <label class="field"><span>Modelo do título *</span><input name="title_template" required maxlength="200"></label>
+    <label class="field"><span>Modelo da descrição</span><textarea name="description_template" rows="3" maxlength="5000"></textarea></label>
+    <div class="field"><span>Marcadores (clique para inserir no campo selecionado)</span><div class="quick" id="rt-tokens"></div></div>
+    <div class="rt-preview" id="rt-preview"></div>
+    <label class="field"><span>Chave de transmissão *</span><select name="stream_id" required></select></label>
+    <div class="rt-row">
+      <label class="field"><span>Privacidade</span>
+        <select name="privacy"><option value="private">Privada</option><option value="unlisted">Não listada</option><option value="public">Pública</option></select>
+      </label>
+      <label class="field"><span>Latência</span>
+        <select name="latency"><option value="normal">Normal</option><option value="low">Baixa</option><option value="ultraLow">Ultrabaixa</option></select>
+      </label>
+    </div>
+    <div class="rt-row">
+      <label class="field"><span>Criar no YouTube com antecedência de</span><select name="ahead_hours" id="rt-ahead"></select></label>
+      <label class="field"><span>Esperar sinal do encoder por até (min)</span><input type="number" name="wait_minutes" value="15" min="1" max="240"></label>
+    </div>
+    <label class="field field-narrow"><span>Próximo número do marcador {n}</span><input type="number" name="next_number" min="0" max="1000000" value="1"></label>
+    <label class="check"><input type="checkbox" name="auto_stop"> Encerrar automaticamente no horário de término</label>
+    <label class="check"><input type="checkbox" name="enable_dvr" checked> Permitir DVR (voltar a transmissão)</label>
+    <label class="check"><input type="checkbox" name="made_for_kids"> Conteúdo para crianças</label>
+    <label class="check"><input type="checkbox" name="enabled" checked> Rotina ativa</label>
+    <div class="row">
+      <button type="button" class="btn" data-action="routine-cancel">Cancelar</button>
+      <button type="submit" class="btn primary" id="rt-submit">Salvar rotina</button>
+    </div>
+  </form>
+</dialog>
+
 <div id="toast"></div>
-<script src="/static/i18n.js?v=1.2.0"></script>
-<script src="/static/app.js?v=1.2.0"></script>
+<script src="/static/i18n.js?v=1.3.0"></script>
+<script src="/static/app.js?v=1.3.0"></script>
 </body>
 </html>

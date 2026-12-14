@@ -8,6 +8,7 @@ import io
 import json
 import os
 import threading
+import time
 import urllib.parse
 import urllib.request
 from datetime import datetime
@@ -26,6 +27,8 @@ from .security import protect, restrict_file_to_owner, unprotect
 from .timeutil import to_iso
 
 SCOPES = ["https://www.googleapis.com/auth/youtube.force-ssl"]
+
+REFRESH_RETRY_SECONDS = 60  # após falha ao renovar o login, espera antes de tentar de novo pela rede
 
 BROADCAST_PARTS = "id,snippet,status,contentDetails"
 STREAM_PARTS = "id,snippet,cdn,status,contentDetails"
@@ -95,6 +98,7 @@ class YouTubeClient:
         self._creds: Credentials | None = None
         self._service = None
         self._channel: dict | None = None
+        self._refresh_failed_at: float | None = None
         try:
             if token_path.exists():
                 info = json.loads(unprotect(token_path.read_bytes()).decode("utf-8"))
@@ -119,11 +123,17 @@ class YouTubeClient:
             if c.valid:
                 return True
             if c.refresh_token:
+                # Login expirado/revogado: sem esta pausa, cada ciclo do agendador (15 s) e cada
+                # consulta da tela tentariam renovar o token pela rede.
+                if self._refresh_failed_at and time.monotonic() - self._refresh_failed_at < REFRESH_RETRY_SECONDS:
+                    return False
                 try:
                     c.refresh(Request())
                     self._save()
+                    self._refresh_failed_at = None
                     return True
                 except Exception:
+                    self._refresh_failed_at = time.monotonic()
                     return False
             return False
 
@@ -146,6 +156,7 @@ class YouTubeClient:
             self._creds = creds
             self._service = None
             self._channel = None
+            self._refresh_failed_at = None
             self._save()
 
     def logout(self, wait: bool = False) -> None:

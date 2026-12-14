@@ -27,6 +27,7 @@ from .errors import UserError
 from . import i18n
 from .i18n import tr
 from .imaging import prepare_thumbnail
+from .routines import MAX_AHEAD_HOURS, MAX_ROUTINES, duration_minutes, next_occurrences, render_title
 from .scheduler import Scheduler
 from .security import SecurityMiddleware, restrict_file_to_owner
 from .storage import Store
@@ -172,6 +173,51 @@ class JobIn(StrictModel):
     end_at: datetime | None = None  # padrão: término agendado da transmissão
     auto_stop: bool = False
     wait_minutes: int = Field(15, ge=1, le=240)
+
+
+HHMM = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+Weekday = Annotated[int, Field(ge=0, le=6)]  # segunda = 0 ... domingo = 6
+
+
+class RoutineIn(StrictModel):
+    name: str = Field(min_length=1, max_length=100)
+    enabled: bool = True
+    weekdays: list[Weekday] = Field(min_length=1, max_length=7)
+    start_time: HHMM
+    end_time: HHMM | None = None
+    title_template: str = Field(min_length=1, max_length=200)
+    description_template: str = Field("", max_length=5000)
+    privacy: Privacy = "private"
+    latency: Latency = "normal"
+    made_for_kids: bool = False
+    enable_dvr: bool = True
+    stream_id: StreamRef
+    auto_stop: bool = False
+    wait_minutes: int = Field(15, ge=1, le=240)
+    ahead_hours: int = Field(24, ge=1, le=MAX_AHEAD_HOURS)
+    next_number: int = Field(1, ge=0, le=1_000_000)
+
+    @model_validator(mode="after")
+    def _check(self):
+        self.weekdays = sorted(set(self.weekdays))
+        if self.end_time is not None and duration_minutes(self.start_time, self.end_time) is None:
+            raise ValueError(tr("O término deve ser diferente do início"))
+        if self.auto_stop and not self.end_time:
+            raise ValueError(tr("Encerramento automático exige horário de término"))
+        return self
+
+
+class RoutinePreviewIn(StrictModel):
+    weekdays: list[Weekday] = Field(default_factory=list, max_length=7)
+    start_time: HHMM
+    end_time: HHMM | None = None
+    title_template: str = Field("", max_length=200)
+    next_number: int = Field(1, ge=0, le=1_000_000)
+    count: int = Field(5, ge=1, le=10)
+
+
+class EnabledIn(StrictModel):
+    enabled: bool
 
 
 class AutostartIn(StrictModel):
@@ -415,7 +461,7 @@ def auth_logout():
     yt.logout()
     # Ao revogar o acesso, os dados do YouTube guardados localmente (títulos, histórico) são apagados.
     store.clear_all()
-    store.log(None, "info", tr("Conta desconectada; agendamentos e log locais apagados"))
+    store.log(None, "info", tr("Conta desconectada; agendamentos, rotinas e log locais apagados"))
     return {"ok": True}
 
 
@@ -611,6 +657,104 @@ def cancel_job(job_id: Annotated[int, Path(ge=1)]):
         store.update_job(job_id, state="cancelled", message=tr("Cancelado pelo usuário"))
         store.log(job_id, "info", f"[{job['title']}] " + tr("Agendamento cancelado"))
     return store.get_job(job_id)
+
+
+# ----------------------------------------------------------------- routines
+ROUTINE_PAUSED = "Rotina pausada"  # chave do i18n; marca os agendamentos cancelados pela pausa
+RoutineId = Annotated[int, Path(ge=1, le=2**31)]
+
+
+def _occurrences_view(r: dict, count: int) -> list[dict]:
+    now = utcnow()
+    return [{"start_at": to_iso(s), "end_at": to_iso(e) if e else None,
+             "title": render_title(r["title_template"], s, e, r["next_number"] + i) or r.get("name", "")}
+            for i, (s, e) in enumerate(next_occurrences(r, now, count))]
+
+
+def _routine_view(r: dict, runs: list[dict] | None = None) -> dict:
+    return {**r, "next": _occurrences_view(r, 3), "runs": runs or []}
+
+
+def _get_routine(routine_id: int) -> dict:
+    r = store.get_routine(routine_id)
+    if r is None:
+        raise HTTPException(404, tr("Rotina não encontrada"))
+    return r
+
+
+def _check_stream(stream_id: str) -> None:
+    if yt.get_stream_status(stream_id) == "unknown":
+        raise UserError(tr("Chave de transmissão não encontrada no YouTube"))
+
+
+def _pause_routine_jobs(routine_id: int) -> int:
+    return store.cancel_pending_jobs(store.routine_job_ids(routine_id), tr(ROUTINE_PAUSED))
+
+
+@app.get("/api/routines")
+def list_routines():
+    runs = store.recent_runs()
+    return [_routine_view(r, runs.get(r["id"])) for r in store.list_routines()]
+
+
+@app.post("/api/routines/preview")
+def preview_routine(data: RoutinePreviewIn):
+    """Próximas ocorrências e títulos gerados, para conferir o modelo antes de salvar."""
+    fake = {"weekdays": data.weekdays, "start_time": data.start_time, "end_time": data.end_time,
+            "title_template": data.title_template or "-", "next_number": data.next_number, "name": ""}
+    return {"duration_minutes": duration_minutes(data.start_time, data.end_time),
+            "next": _occurrences_view(fake, data.count)}
+
+
+@app.post("/api/routines", status_code=201)
+def create_routine(data: RoutineIn):
+    if store.count_routines() >= MAX_ROUTINES:
+        raise UserError(tr("Limite de {n} rotinas atingido", n=MAX_ROUTINES))
+    _check_stream(data.stream_id)
+    r = store.add_routine(**data.model_dump())
+    store.log(None, "info", tr('Rotina criada: "{name}"', name=r["name"]))
+    scheduler.routine_changed(r["id"])
+    return _routine_view(r)
+
+
+@app.put("/api/routines/{routine_id}")
+def update_routine(routine_id: RoutineId, data: RoutineIn):
+    old = _get_routine(routine_id)
+    if data.stream_id != old["stream_id"]:
+        _check_stream(data.stream_id)
+    fields = data.model_dump()
+    store.update_routine(routine_id, **fields, last_error=None)
+    if old["enabled"] and not data.enabled:
+        _pause_routine_jobs(routine_id)
+    store.log(None, "info", tr('Rotina atualizada: "{name}"', name=data.name))
+    scheduler.routine_changed(routine_id)
+    return _routine_view(store.get_routine(routine_id))
+
+
+@app.put("/api/routines/{routine_id}/enabled")
+def set_routine_enabled(routine_id: RoutineId, data: EnabledIn):
+    r = _get_routine(routine_id)
+    affected = 0
+    if r["enabled"] != data.enabled:
+        store.update_routine(routine_id, enabled=data.enabled, last_error=None)
+        if data.enabled:
+            # Volta a valer o início automático das transmissões futuras já criadas.
+            affected = store.reactivate_jobs(store.routine_job_ids(routine_id), i18n.all_translations(ROUTINE_PAUSED))
+            store.log(None, "info", tr('Rotina ativada: "{name}"', name=r["name"]))
+        else:
+            affected = _pause_routine_jobs(routine_id)
+            store.log(None, "info", tr('Rotina pausada: "{name}"', name=r["name"]))
+        scheduler.routine_changed(routine_id)
+    return {**_routine_view(store.get_routine(routine_id)), "affected_jobs": affected}
+
+
+@app.delete("/api/routines/{routine_id}")
+def delete_routine(routine_id: RoutineId):
+    r = _get_routine(routine_id)
+    cancelled = store.cancel_pending_jobs(store.routine_job_ids(routine_id), tr("Rotina excluída"))
+    store.delete_routine(routine_id)
+    store.log(None, "info", tr('Rotina excluída: "{name}"', name=r["name"]))
+    return {"ok": True, "cancelled_jobs": cancelled}
 
 
 # --------------------------------------------------------------- time/log

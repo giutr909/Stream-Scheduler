@@ -58,7 +58,7 @@ SYSTEM and administrators; on Linux, to root):
 | --- | --- | --- |
 | `client_secret.json` | The OAuth credential **you** created in Google Cloud | Until you replace or delete it |
 | `token.bin` | The account sign-in: encrypted with DPAPI on Windows; on Linux, unencrypted, readable only by your user (`0600`) | Until you click **Disconnect** (the token is also revoked at Google) |
-| `scheduler.db` | Schedules (broadcast ID and title, times, status) and the event log | Finished schedules and events: deleted automatically after **30 days**. Everything is deleted on **Disconnect** |
+| `scheduler.db` | Schedules (broadcast ID and title, times, status), routines (name, days and times, title and description templates, key ID and broadcast options), the history of broadcasts created by routines, and the event log | Finished schedules, routine history and events: deleted automatically after **30 days**. Routines stay until you delete them. Everything is deleted on **Disconnect** |
 | `settings.json` | App preferences (currently only the language) | Until you delete the data folder |
 | `stream-scheduler.log` | Technical log for troubleshooting | Rotating, about 4 MB at most |
 | `webview/` | App window cache | Until you delete the folder |
@@ -81,10 +81,10 @@ the Stream Scheduler maintainers.
 
 Because the data is with you, you exercise the rights of LGPD art. 18 directly:
 
-- **Access:** open the data folder, the **Log** screen or the **Schedules** screen.
+- **Access:** open the data folder, the **Log** screen, the **Schedules** screen or the **Routines** screen.
 - **Withdraw consent:** **Settings → Disconnect**, or remove the app at
   <https://myaccount.google.com/permissions>.
-- **Deletion:** **Disconnect** deletes the schedules and the log. To delete everything, delete the
+- **Deletion:** **Disconnect** deletes the schedules, the routines and the log. To delete everything, delete the
   data folder, or uninstall the app and answer **Yes** when the uninstaller asks whether to delete
   the data (on Linux: `sudo apt remove stream-scheduler` and delete
   `~/.local/share/stream-scheduler`). Broadcasts and keys live on YouTube and are managed there.

@@ -116,6 +116,11 @@ def tr(text: str, **kwargs) -> str:
     return text.format(**kwargs) if kwargs else text
 
 
+def all_translations(text: str) -> list[str]:
+    """O texto em todos os idiomas (para reconhecer mensagens gravadas antes de trocar o idioma)."""
+    return [text, *_CATALOG.get(text, ())]
+
+
 # ------------------------------------------------------------------ catálogo
 # português: (inglês, espanhol)
 _CATALOG: dict[str, tuple[str, str]] = {
@@ -182,9 +187,9 @@ _CATALOG: dict[str, tuple[str, str]] = {
                                                 "Disponible solo en Windows y Linux"),
     "Arquivo de credenciais OAuth importado": ("OAuth credentials file imported",
                                                "Archivo de credenciales OAuth importado"),
-    "Conta desconectada; agendamentos e log locais apagados": (
-        "Account disconnected; local schedules and log deleted",
-        "Cuenta desconectada; programaciones y registro locales eliminados"),
+    "Conta desconectada; agendamentos, rotinas e log locais apagados": (
+        "Account disconnected; local schedules, routines and log deleted",
+        "Cuenta desconectada; programaciones, rutinas y registro locales eliminados"),
     "Transmissão criada: {title} ({id})": ("Broadcast created: {title} ({id})", "Transmisión creada: {title} ({id})"),
     "Transmissão atualizada: {title}": ("Broadcast updated: {title}", "Transmisión actualizada: {title}"),
     "Miniatura enviada para {id}": ("Thumbnail uploaded for {id}", "Miniatura enviada para {id}"),
@@ -236,6 +241,31 @@ _CATALOG: dict[str, tuple[str, str]] = {
     "Dados salvos, mas falhou ao trocar a chave: {error}": ("Changes saved, but switching the key failed: {error}",
                                                             "Datos guardados, pero falló el cambio de clave: {error}"),
     "(sem canal)": ("(no channel)", "(sin canal)"),
+    # rotinas
+    "Criação interrompida (o app foi fechado); confira no YouTube": (
+        "Creation interrupted (the app was closed); check on YouTube",
+        "Creación interrumpida (se cerró la app); revise en YouTube"),
+    "Não foi possível criar a transmissão: {error}": ("Could not create the broadcast: {error}",
+                                                      "No se pudo crear la transmisión: {error}"),
+    "(confira no YouTube)": ("(check on YouTube)", "(revise en YouTube)"),
+    "Transmissão criada, mas falhou ao vincular a chave: {error}": (
+        "Broadcast created, but binding the key failed: {error}",
+        "Transmisión creada, pero falló al vincular la clave: {error}"),
+    'Transmissão criada pela rotina "{name}"': ('Broadcast created by the routine "{name}"',
+                                               'Transmisión creada por la rutina "{name}"'),
+    "O término deve ser diferente do início": ("The end must be different from the start",
+                                               "El fin debe ser distinto del inicio"),
+    "Rotina não encontrada": ("Routine not found", "Rutina no encontrada"),
+    "Chave de transmissão não encontrada no YouTube": ("Stream key not found on YouTube",
+                                                       "Clave de transmisión no encontrada en YouTube"),
+    "Limite de {n} rotinas atingido": ("Limit of {n} routines reached", "Se alcanzó el límite de {n} rutinas"),
+    'Rotina criada: "{name}"': ('Routine created: "{name}"', 'Rutina creada: "{name}"'),
+    'Rotina atualizada: "{name}"': ('Routine updated: "{name}"', 'Rutina actualizada: "{name}"'),
+    'Rotina ativada: "{name}"': ('Routine enabled: "{name}"', 'Rutina activada: "{name}"'),
+    'Rotina pausada: "{name}"': ('Routine paused: "{name}"', 'Rutina pausada: "{name}"'),
+    'Rotina excluída: "{name}"': ('Routine deleted: "{name}"', 'Rutina eliminada: "{name}"'),
+    "Rotina pausada": ("Routine paused", "Rutina pausada"),
+    "Rotina excluída": ("Routine deleted", "Rutina eliminada"),
     # cliente do YouTube
     "Não parece um arquivo de credenciais OAuth do Google (client_secret)": (
         "This does not look like a Google OAuth credentials file (client_secret)",
