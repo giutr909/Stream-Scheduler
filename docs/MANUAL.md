@@ -77,6 +77,9 @@ O YouTube exige que cada app tenha a sua própria credencial. Ela é gratuita.
 ### Parte 2: conectar a conta
 
 1. Abra o Stream Scheduler. Na primeira vez ele mostra a tela **Bem-vindo**.
+
+![Tela Bem-vindo da primeira configuração com o passo a passo e a área para importar o arquivo client_secret.json](images/01-setup.png)
+
 2. Arraste o arquivo JSON baixado para o quadro tracejado, ou clique no quadro e escolha o arquivo.
 3. Clique em **Conectar conta do YouTube**. O navegador abre a página de login do Google.
 4. Entre com a conta dona do canal e autorize o acesso. O Google pode mostrar o aviso "O Google não verificou este app": clique em **Continuar**. O aviso aparece porque a credencial é sua e está em modo de teste.
@@ -87,6 +90,8 @@ Se aparecer o erro "Credencial do tipo Aplicativo da Web", a credencial foi cria
 ## Conhecendo a tela
 
 A janela tem uma barra no topo, que fica sempre visível, e um menu à esquerda.
+
+![Tela principal do Stream Scheduler com a barra superior, menu lateral e cartões de transmissões](images/02-transmissoes.png)
 
 **Barra do topo:**
 
@@ -117,6 +122,8 @@ A chave de transmissão é o endereço para onde o encoder envia o vídeo. Cada 
 ### Ver as chaves e o sinal
 
 Abra **Chaves e sinal** no menu. O app detecta todas as chaves da sua conta e mostra um cartão para cada uma, com:
+
+![Tela Chaves e sinal exibindo chaves RTMP, indicador SINAL ON/OFF, saúde do sinal e botões de copiar](images/05-chaves-sinal.png)
 
 - **Sinal**: o indicador de sinal do encoder (veja a tabela abaixo).
 - **Saúde**: a qualidade do sinal informada pelo YouTube (good, ok, bad) e avisos de configuração, como bitrate ou resolução fora do recomendado.
@@ -152,6 +159,8 @@ Clique em **Apagar chave** no cartão e confirme. Encoders configurados com essa
 ## Criar e agendar uma transmissão
 
 Clique em **+ Nova transmissão** no menu, ou clique num dia do calendário. O formulário tem cinco partes; só o título e o horário de início são obrigatórios.
+
+![Formulário Nova transmissão com mini calendário, horários, chave de transmissão, miniatura e opções do YouTube](images/03-nova-transmissao.png)
 
 ### 1. Título e descrição
 
@@ -205,6 +214,8 @@ Clique em **Criar transmissão**. A transmissão é criada no YouTube, a chave �
 ## Usando o calendário
 
 O **Calendário** mostra o mês inteiro com todas as transmissões do canal, cada uma com o horário e o título no seu dia. O dia de hoje fica marcado com um círculo vermelho.
+
+![Calendário mensal com transmissões ao vivo, agendadas e encerradas](images/04-calendario.png)
 
 - **Agendar**: clique num dia vazio (ou no + que aparece ao passar o mouse). O formulário de nova transmissão abre com esse dia já preenchido.
 - **Editar**: clique numa transmissão para abrir o formulário de edição. Se ela já foi encerrada, abre a página dela no YouTube.
@@ -277,11 +288,15 @@ Transmissões criadas pelo YouTube Studio passam antes por uma pré-visualizaç�
 
 A tela **Agendamentos** lista tudo o que o app vai fazer ou já fez: a transmissão, o horário de início e de término, o tempo de espera, o estado e o detalhe do último passo (por exemplo, "Aguardando sinal do encoder na chave (status: inactive)"). A lista se atualiza a cada 10 segundos.
 
+![Tela Agendamentos mostrando transmissões no ar, aguardando horário de início e concluídas](images/06-agendamentos.png)
+
 Além dos estados do diagrama, existe **Cancelado**: o agendamento foi cancelado por você, substituído por um novo, ou a transmissão foi excluída. Para cancelar, clique em **Cancelar** na linha do agendamento; a transmissão no YouTube não muda.
 
 Se você encerrar a transmissão fora do app (pelo YouTube Studio, por exemplo), o app percebe em até 5 minutos e marca o agendamento como **Concluído**.
 
 ## Configurações
+
+![Tela Configurações com conta conectada, inicialização automática, hora oficial NTP, credenciais e informações do app](images/07-configuracoes.png)
 
 | Opção | O que faz |
 | --- | --- |

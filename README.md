@@ -32,6 +32,7 @@ hardware…); o app só cuida da agenda e das transições da transmissão no Yo
 ## Sumário
 
 - [Recursos](#recursos)
+- [Telas](#telas)
 - [Instalação](#instalação)
 - [Como o início automático funciona](#como-o-início-automático-funciona)
 - [Limites](#limites)
@@ -63,6 +64,28 @@ hardware…); o app só cuida da agenda e das transições da transmissão no Yo
 - **Hora oficial pela internet**: NTP.br (Hora Legal Brasileira), com Google, pool.ntp.org e HTTPS
   como alternativas. Todo agendamento usa essa hora, não o relógio do PC.
 - Log de eventos e histórico de agendamentos.
+
+## Telas
+
+### Transmissões (ao vivo, agendadas e encerradas)
+
+![Tela de transmissões mostrando lives ao vivo, agendadas e encerradas com indicador de sinal do encoder e ações rápidas](docs/images/02-transmissoes.png)
+
+### Criar e agendar transmissão
+
+![Formulário de nova transmissão com mini calendário, atalhos de horário e duração, seleção de chave com sinal ON e configurações do YouTube](docs/images/03-nova-transmissao.png)
+
+### Calendário mensal
+
+![Calendário mensal exibindo transmissões ao vivo, agendadas com início automático e encerradas](docs/images/04-calendario.png)
+
+### Chaves de transmissão e sinal do encoder
+
+![Tela de chaves de transmissão exibindo SINAL ON/OFF, saúde do sinal, servidor e chave mascarada com botão copiar](docs/images/05-chaves-sinal.png)
+
+### Fila de agendamentos automáticos
+
+![Tela de agendamentos mostrando transmissões no ar, aguardando horário de início e concluídas](docs/images/06-agendamentos.png)
 
 ## Instalação
 
@@ -176,6 +199,7 @@ build/
 docs/
   MANUAL.md                    manual do usuário
   RELEASING.md                 checklist de release
+  images/                      capturas de tela das funcionalidades
 .github/                       modelos de issue e pull request
 ```
 
