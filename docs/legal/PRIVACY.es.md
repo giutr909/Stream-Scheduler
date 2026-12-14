@@ -59,11 +59,15 @@ Windows, también para SYSTEM y los administradores; en Linux, para root):
 | --- | --- | --- |
 | `client_secret.json` | La credencial OAuth que **tú** creaste en Google Cloud | Hasta que la cambies o la borres |
 | `token.bin` | El inicio de sesión de la cuenta: cifrado con DPAPI en Windows; en Linux, sin cifrar, con permiso solo para tu usuario (`0600`) | Hasta que hagas clic en **Desconectar** (el token también se revoca en Google) |
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 | `scheduler.db` | Programaciones (ID y título de la transmisión, horarios, estado) y el registro de eventos | Programaciones terminadas y eventos: se borran automáticamente después de **30 días**. Todo se borra al **Desconectar** |
 =======
 | `scheduler.db` | Programaciones (ID y título de la transmisión, horarios, estado), rutinas (nombre, días y horarios, plantillas de título y descripción, miniaturas que elegiste, ID de la clave y opciones de la transmisión), el historial de las transmisiones creadas por las rutinas y el registro de eventos | Programaciones terminadas, historial de las rutinas y eventos: se borran automáticamente después de **30 días**. Las rutinas se guardan hasta que las elimines. Todo se borra al **Desconectar** |
 >>>>>>> Stashed changes
+=======
+| `scheduler.db` | Programaciones (ID y título de la transmisión, horarios, estado), rutinas (nombre, días y horarios, plantillas de título y descripción, ID de la clave y opciones de la transmisión), el historial de las transmisiones creadas por las rutinas y el registro de eventos | Programaciones terminadas, historial de las rutinas y eventos: se borran automáticamente después de **30 días**. Las rutinas se guardan hasta que las elimines. Todo se borra al **Desconectar** |
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 | `settings.json` | Preferencias de la app (por ahora, solo el idioma) | Hasta que borres la carpeta de datos |
 | `stream-scheduler.log` | Registro técnico para diagnóstico | Rotativo, como máximo unos 4 MB |
 | `webview/` | Caché de la ventana de la app | Hasta que borres la carpeta |
@@ -86,10 +90,10 @@ envía ningún dato a los mantenedores de Stream Scheduler.
 
 Como los datos están contigo, ejerces directamente los derechos del art. 18 de la LGPD:
 
-- **Acceso:** abre la carpeta de datos, la pantalla **Registro** o la pantalla **Programaciones**.
+- **Acceso:** abre la carpeta de datos, la pantalla **Registro**, la pantalla **Programaciones** o la pantalla **Rutinas**.
 - **Revocar el consentimiento:** **Configuración → Desconectar**, o quita la app en
   <https://myaccount.google.com/permissions>.
-- **Eliminación:** **Desconectar** borra las programaciones y el registro. Para borrarlo todo,
+- **Eliminación:** **Desconectar** borra las programaciones, las rutinas y el registro. Para borrarlo todo,
   elimina la carpeta de datos, o desinstala la app y responde **Sí** cuando el desinstalador
   pregunte si debe borrar los datos (en Linux: `sudo apt remove stream-scheduler` y elimina
   `~/.local/share/stream-scheduler`). Las transmisiones y las claves están en YouTube y se

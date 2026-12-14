@@ -27,6 +27,7 @@ from .errors import UserError
 from . import i18n
 from .i18n import tr
 from .imaging import prepare_thumbnail
+from .routines import MAX_AHEAD_HOURS, MAX_ROUTINES, duration_minutes, next_occurrences, render_title
 from .scheduler import Scheduler
 from .security import SecurityMiddleware, restrict_file_to_owner
 from .storage import Store
@@ -172,6 +173,51 @@ class JobIn(StrictModel):
     end_at: datetime | None = None  # padrão: término agendado da transmissão
     auto_stop: bool = False
     wait_minutes: int = Field(15, ge=1, le=240)
+
+
+HHMM = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+Weekday = Annotated[int, Field(ge=0, le=6)]  # segunda = 0 ... domingo = 6
+
+
+class RoutineIn(StrictModel):
+    name: str = Field(min_length=1, max_length=100)
+    enabled: bool = True
+    weekdays: list[Weekday] = Field(min_length=1, max_length=7)
+    start_time: HHMM
+    end_time: HHMM | None = None
+    title_template: str = Field(min_length=1, max_length=200)
+    description_template: str = Field("", max_length=5000)
+    privacy: Privacy = "private"
+    latency: Latency = "normal"
+    made_for_kids: bool = False
+    enable_dvr: bool = True
+    stream_id: StreamRef
+    auto_stop: bool = False
+    wait_minutes: int = Field(15, ge=1, le=240)
+    ahead_hours: int = Field(24, ge=1, le=MAX_AHEAD_HOURS)
+    next_number: int = Field(1, ge=0, le=1_000_000)
+
+    @model_validator(mode="after")
+    def _check(self):
+        self.weekdays = sorted(set(self.weekdays))
+        if self.end_time is not None and duration_minutes(self.start_time, self.end_time) is None:
+            raise ValueError(tr("O término deve ser diferente do início"))
+        if self.auto_stop and not self.end_time:
+            raise ValueError(tr("Encerramento automático exige horário de término"))
+        return self
+
+
+class RoutinePreviewIn(StrictModel):
+    weekdays: list[Weekday] = Field(default_factory=list, max_length=7)
+    start_time: HHMM
+    end_time: HHMM | None = None
+    title_template: str = Field("", max_length=200)
+    next_number: int = Field(1, ge=0, le=1_000_000)
+    count: int = Field(5, ge=1, le=10)
+
+
+class EnabledIn(StrictModel):
+    enabled: bool
 
 
 class AutostartIn(StrictModel):
@@ -415,7 +461,7 @@ def auth_logout():
     yt.logout()
     # Ao revogar o acesso, os dados do YouTube guardados localmente (títulos, histórico) são apagados.
     store.clear_all()
-    store.log(None, "info", tr("Conta desconectada; agendamentos e log locais apagados"))
+    store.log(None, "info", tr("Conta desconectada; agendamentos, rotinas e log locais apagados"))
     return {"ok": True}
 
 
@@ -613,12 +659,18 @@ def cancel_job(job_id: Annotated[int, Path(ge=1)]):
     return store.get_job(job_id)
 
 
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
 # ----------------------------------------------------------------- routines
 ROUTINE_PAUSED = "Rotina pausada"  # chave do i18n; marca os agendamentos cancelados pela pausa
 RoutineId = Annotated[int, Path(ge=1, le=2**31)]
 ThumbSlot = Annotated[str, Path(pattern=r"^(all|[0-6])$")]  # geral ou dia da semana (segunda = 0)
+=======
+# ----------------------------------------------------------------- routines
+ROUTINE_PAUSED = "Rotina pausada"  # chave do i18n; marca os agendamentos cancelados pela pausa
+RoutineId = Annotated[int, Path(ge=1, le=2**31)]
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
 
 def _occurrences_view(r: dict, count: int) -> list[dict]:
@@ -628,10 +680,15 @@ def _occurrences_view(r: dict, count: int) -> list[dict]:
             for i, (s, e) in enumerate(next_occurrences(r, now, count))]
 
 
+<<<<<<< HEAD
 def _routine_view(r: dict, runs: list[dict] | None = None, thumbs: list[str] | None = None) -> dict:
     if thumbs is None:
         thumbs = store.routine_thumb_slots().get(r["id"], [])
     return {**r, "next": _occurrences_view(r, 3), "runs": runs or [], "thumbnails": thumbs}
+=======
+def _routine_view(r: dict, runs: list[dict] | None = None) -> dict:
+    return {**r, "next": _occurrences_view(r, 3), "runs": runs or []}
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
 
 def _get_routine(routine_id: int) -> dict:
@@ -652,8 +709,13 @@ def _pause_routine_jobs(routine_id: int) -> int:
 
 @app.get("/api/routines")
 def list_routines():
+<<<<<<< HEAD
     runs, thumbs = store.recent_runs(), store.routine_thumb_slots()
     return [_routine_view(r, runs.get(r["id"]), thumbs.get(r["id"], [])) for r in store.list_routines()]
+=======
+    runs = store.recent_runs()
+    return [_routine_view(r, runs.get(r["id"])) for r in store.list_routines()]
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
 
 @app.post("/api/routines/preview")
@@ -707,6 +769,7 @@ def set_routine_enabled(routine_id: RoutineId, data: EnabledIn):
     return {**_routine_view(store.get_routine(routine_id)), "affected_jobs": affected}
 
 
+<<<<<<< HEAD
 @app.put("/api/routines/{routine_id}/thumbnails/{slot}")
 async def put_routine_thumb(routine_id: RoutineId, slot: ThumbSlot, file: UploadFile = File(...)):
     """Guarda a miniatura da rotina (geral ou de um dia da semana), já regravada em JPEG."""
@@ -733,6 +796,8 @@ def delete_routine_thumb(routine_id: RoutineId, slot: ThumbSlot):
     return {"ok": True, "thumbnails": store.routine_thumb_slots().get(routine_id, [])}
 
 
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 @app.delete("/api/routines/{routine_id}")
 def delete_routine(routine_id: RoutineId):
     r = _get_routine(routine_id)
@@ -742,7 +807,10 @@ def delete_routine(routine_id: RoutineId):
     return {"ok": True, "cancelled_jobs": cancelled}
 
 
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 # --------------------------------------------------------------- time/log
 @app.get("/api/time")
 def time_status():

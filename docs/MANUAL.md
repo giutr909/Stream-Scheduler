@@ -1,6 +1,6 @@
 # Manual do Stream Scheduler
 
-Versão 1.2.0 · atualizado em 13/12/2026
+Versão 1.3.0 · atualizado em 14/12/2026
 
 ## Sumário
 
@@ -13,11 +13,12 @@ Versão 1.2.0 · atualizado em 13/12/2026
 7. [Usando o calendário](#usando-o-calendário)
 8. [Gerenciar transmissões](#gerenciar-transmissões)
 9. [Como o início automático funciona](#como-o-início-automático-funciona)
-10. [Configurações](#configurações)
-11. [Solução de problemas](#solução-de-problemas)
-12. [Limites e boas práticas](#limites-e-boas-práticas)
-13. [Desinstalação e dados](#desinstalação-e-dados)
-14. [Privacidade, termos e licença](#privacidade-termos-e-licença)
+10. [Rotinas: transmissões recorrentes](#rotinas-transmissões-recorrentes)
+11. [Configurações](#configurações)
+12. [Solução de problemas](#solução-de-problemas)
+13. [Limites e boas práticas](#limites-e-boas-práticas)
+14. [Desinstalação e dados](#desinstalação-e-dados)
+15. [Privacidade, termos e licença](#privacidade-termos-e-licença)
 
 ## Introdução
 
@@ -30,6 +31,7 @@ O Stream Scheduler é um app para Windows que agenda, inicia e encerra transmiss
 - Mostra se o encoder está enviando sinal (ON/OFF) para cada chave de transmissão.
 - Cria, apaga e escolhe chaves de transmissão.
 - Coloca a transmissão no ar no horário marcado e, se você quiser, encerra no horário de término.
+- Repete transmissões toda semana com as **rotinas** (por exemplo, "toda quarta, das 19:30 às 21:00"), criando cada uma no YouTube com título e descrição gerados automaticamente com a data e o horário.
 - Usa a hora oficial da internet (NTP.br), e não o relógio do computador.
 
 **O que o app não faz:** ele não é um encoder nem um transmissor. O vídeo continua saindo do seu programa ou equipamento de transmissão (OBS, vMix, Streamlabs, encoder de hardware etc.). O Stream Scheduler só controla a transmissão no YouTube.
@@ -45,7 +47,7 @@ O Stream Scheduler é um app para Windows que agenda, inicia e encerra transmiss
 
 **Para instalar:**
 
-1. Dê dois cliques em `StreamScheduler-Setup-1.2.0.exe`. Não é preciso ser administrador.
+1. Dê dois cliques em `StreamScheduler-Setup-1.3.0.exe`. Não é preciso ser administrador.
 2. Se aparecer a tela azul "O Windows protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso aparece porque o instalador não tem assinatura digital.
 3. Escolha o idioma da instalação: português (Brasil), inglês ou espanhol. Ele também será o idioma do app (dá para trocar depois em **Configurações → Idioma**).
 4. Aceite a licença (GNU GPL v3) e leia os **Termos de Uso**. Eles explicam que você é o responsável pelos dados que trata com o app (LGPD) e que os dados enviados ao YouTube ficam sob a responsabilidade do Google.
@@ -109,6 +111,7 @@ A janela tem uma barra no topo, que fica sempre visível, e um menu à esquerda.
 | Transmissões | Lista as transmissões agendadas, ao vivo e encerradas |
 | Calendário | Mostra as transmissões no mês e permite agendar clicando num dia |
 | Chaves e sinal | Chaves de transmissão, sinal do encoder e dados para configurar o encoder |
+| Rotinas | Transmissões que se repetem toda semana, criadas e colocadas no ar sozinhas |
 | Agendamentos | O que o app vai iniciar ou encerrar sozinho, e o andamento de cada um |
 | Log | Histórico de tudo o que o app fez |
 | Configurações | Conta, iniciar com o Windows, hora oficial e credenciais |
@@ -296,8 +299,11 @@ Além dos estados do diagrama, existe **Cancelado**: o agendamento foi cancelado
 
 Se você encerrar a transmissão fora do app (pelo YouTube Studio, por exemplo), o app percebe em até 5 minutos e marca o agendamento como **Concluído**.
 
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 ## Rotinas: transmissões recorrentes
 
 Use uma rotina quando a mesma transmissão se repete toda semana: um culto de domingo, uma live às terças e quintas, uma aula de segunda a sexta. Você configura uma vez e o app cria cada transmissão no YouTube, com o título certo, e coloca no ar no horário.
@@ -315,6 +321,7 @@ Clique em **Rotinas** no menu e depois em **+ Nova rotina**.
 3. **Início** e **Término**: o horário de cada transmissão, no fuso do computador. Se o término for menor que o início (por exemplo, 23:00 a 01:00), a transmissão passa da meia-noite. O término é opcional, mas é necessário para encerrar automaticamente.
 4. **Modelo do título** e **Modelo da descrição**: o texto de cada transmissão, com marcadores que o app troca pelos dados da data (veja a tabela abaixo). Clique num campo e depois num marcador para inseri-lo onde está o cursor.
 5. **Próximas transmissões**: a pré-visualização mostra as cinco próximas datas e o título que cada uma vai ter. Confira antes de salvar.
+<<<<<<< HEAD
 6. **Miniaturas**: clique em **Todos os dias** para escolher a imagem usada em todas as transmissões da rotina. Para usar outra imagem num dia específico, clique no quadro daquele dia (aparece um quadro para cada dia marcado). A imagem do dia tem prioridade sobre a de todos os dias. O **✕** remove a imagem. Imagens grandes viram JPG 1280×720 com menos de 2 MB, e os dados da foto (como a localização do GPS) são apagados. As miniaturas só são enviadas ao YouTube se o canal for verificado ([youtube.com/verify](https://www.youtube.com/verify)).
 7. **Chave de transmissão**: a chave em que o encoder vai enviar o sinal. Use uma chave reutilizável (todas as criadas pelo app são).
 8. **Privacidade**, **Latência**, **DVR** e **Conteúdo para crianças**: as mesmas opções da transmissão avulsa, aplicadas a todas as transmissões da rotina.
@@ -323,6 +330,15 @@ Clique em **Rotinas** no menu e depois em **+ Nova rotina**.
 11. **Próximo número do marcador {n}**: o número que a próxima transmissão vai receber. Se a sua live já está no episódio 42, coloque 43.
 12. **Encerrar automaticamente no horário de término**: encerra cada transmissão sozinho no término.
 13. **Rotina ativa**: desmarque para salvar a rotina sem começar a usá-la.
+=======
+6. **Chave de transmissão**: a chave em que o encoder vai enviar o sinal. Use uma chave reutilizável (todas as criadas pelo app são).
+7. **Privacidade**, **Latência**, **DVR** e **Conteúdo para crianças**: as mesmas opções da transmissão avulsa, aplicadas a todas as transmissões da rotina.
+8. **Criar no YouTube com antecedência de**: quanto tempo antes do início o app cria a transmissão no YouTube (de 1 hora a 7 dias). Com 1 dia, a transmissão de domingo aparece no YouTube no sábado, e o público já pode ver o aviso "programada".
+9. **Esperar sinal do encoder por até**: o mesmo tempo de espera do início automático.
+10. **Próximo número do marcador {n}**: o número que a próxima transmissão vai receber. Se a sua live já está no episódio 42, coloque 43.
+11. **Encerrar automaticamente no horário de término**: encerra cada transmissão sozinho no término.
+12. **Rotina ativa**: desmarque para salvar a rotina sem começar a usá-la.
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
 Clique em **Salvar rotina**. Em até um minuto, as transmissões que estiverem dentro da antecedência aparecem em **Transmissões** e em **Agendamentos**.
 
@@ -353,7 +369,11 @@ Os marcadores também funcionam em inglês (`{date}`, `{time}`, `{end}`, `{weekd
 
 ### Como a rotina trabalha
 
+<<<<<<< HEAD
 A cada minuto o app confere as rotinas ativas. Quando a próxima data entra na antecedência, ele cria a transmissão no YouTube, vincula a chave, envia a miniatura do dia (ou a de todos os dias) e cria o agendamento de início automático. Se o YouTube recusar a miniatura, a transmissão é criada mesmo assim e o aviso aparece na rotina; envie a foto depois em **Transmissões → Editar**, se quiser. A partir daí, tudo segue como em [Como o início automático funciona](#como-o-início-automático-funciona).
+=======
+A cada minuto o app confere as rotinas ativas. Quando a próxima data entra na antecedência, ele cria a transmissão no YouTube, vincula a chave e cria o agendamento de início automático. A partir daí, tudo segue como em [Como o início automático funciona](#como-o-início-automático-funciona).
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
 Na lista de rotinas, **Últimas** mostra as datas já criadas: verde quando deu certo, vermelho quando falhou (passe o mouse para ver o motivo). Se o YouTube recusar a criação, o erro aparece em vermelho na rotina e no **Log**, e o app tenta de novo depois de 10 minutos, depois de 20, 40, e assim por diante, até 6 horas. Editar ou reativar a rotina faz o app tentar na hora.
 
@@ -361,16 +381,21 @@ Cuidados:
 
 - O app precisa estar aberto (pode ser só na bandeja) para criar as transmissões. Se ficar fechado, as datas que passaram nesse tempo são puladas; ele não cria transmissões no passado.
 - Cada data é registrada antes de o app pedir a criação ao YouTube, então a mesma data nunca vira duas transmissões. Se o app ou a internet cair bem no meio do pedido, a data fica como **falhou** com o aviso "confira no YouTube": veja em **Transmissões** se ela foi criada e, se não foi, crie-a à mão.
+<<<<<<< HEAD
 - Cada transmissão criada por rotina gasta cerca de 100 unidades da cota diária da API, ou 150 com miniatura (veja [Limites e boas práticas](#limites-e-boas-práticas)).
 
 >>>>>>> Stashed changes
+=======
+- Cada transmissão criada por rotina gasta cerca de 100 unidades da cota diária da API (veja [Limites e boas práticas](#limites-e-boas-práticas)).
+
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 ## Configurações
 
 ![Tela Configurações com conta conectada, inicialização automática, hora oficial NTP, credenciais e informações do app](images/07-configuracoes.png)
 
 | Opção | O que faz |
 | --- | --- |
-| Conta do YouTube | Mostra o canal conectado. **Desconectar** remove o login do computador, cancela a autorização no Google e apaga os agendamentos e o log salvos no computador. As transmissões no YouTube não são afetadas. |
+| Conta do YouTube | Mostra o canal conectado. **Desconectar** remove o login do computador, cancela a autorização no Google e apaga os agendamentos, as rotinas e o log salvos no computador. As transmissões no YouTube não são afetadas. |
 | Idioma | Troca o idioma do app entre português (Brasil), inglês e espanhol. A tela recarrega na hora. Na primeira vez, o app usa o idioma escolhido no instalador ou, se não houver, o do Windows. |
 | Iniciar com o Windows | Liga ou desliga a abertura automática do app, minimizado na bandeja, quando o computador liga. Recomendado: ligado. |
 | Hora oficial | Mostra a fonte da hora, quanto o relógio do computador está adiantado ou atrasado e a última sincronização. **Sincronizar agora** busca a hora de novo. |
@@ -392,6 +417,8 @@ A hora oficial vem do NTP.br, o serviço que distribui a Hora Legal Brasileira. 
 | Erro "The user is not enabled for live streaming" | O canal não tem a transmissão ao vivo ativada | No YouTube Studio, ative a transmissão ao vivo e aguarde até 24 horas. |
 | Erro de cota ("quota exceeded") | O limite diário da API acabou | Aguarde a renovação, à meia-noite do horário do Pacífico (EUA). Veja [Limites e boas práticas](#limites-e-boas-práticas). |
 | "Sem hora oficial — usando relógio do PC" | A internet ou o firewall bloqueia a consulta de hora | Confira a conexão e clique no relógio para tentar de novo. Enquanto isso, o app usa o relógio do Windows. |
+| A rotina não criou a transmissão | O app estava fechado, a rotina está pausada, ou o YouTube recusou (veja o aviso vermelho na rotina) | Confira se a rotina está ativa e se o app fica aberto na bandeja. Leia o erro na rotina ou no **Log**. Depois de corrigir, edite e salve a rotina para tentar na hora. |
+| Uma data da rotina aparece como falhou com "confira no YouTube" | O app ou a internet caiu no meio da criação | Veja em **Transmissões** se ela existe. Se não existir, crie-a à mão; a rotina segue normalmente nas próximas datas. |
 | Fechei a janela e o app sumiu | Ele continua na bandeja | Dê dois cliques no ícone perto do relógio do Windows (pode estar escondido na seta ^). |
 
 Para investigar outros problemas, abra o **Log** no menu: ele registra cada passo do agendador, com a mensagem de erro do YouTube quando houver. Um registro mais técnico fica em `stream-scheduler.log`, na pasta de dados (veja [Desinstalação e dados](#desinstalação-e-dados)).
@@ -413,12 +440,16 @@ Para investigar outros problemas, abra o **Log** no menu: ele registra cada pass
 | Listar transmissões ou chaves, conferir o sinal | 1 unidade |
 | Criar, editar, excluir, vincular chave, iniciar ou encerrar | 50 unidades |
 | Enviar foto | 50 unidades |
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
 | Transmissão criada por uma rotina (criar + vincular chave) | cerca de 100 unidades (150 com miniatura) |
 >>>>>>> Stashed changes
+=======
+| Transmissão criada por uma rotina (criar + vincular chave) | cerca de 100 unidades |
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
-O monitor de sinal gasta 1 unidade a cada 20 segundos, só com a janela visível. Enquanto espera o encoder no horário de início, o agendador gasta 2 unidades a cada 15 segundos. Se a cota acabar, ela renova à meia-noite do horário do Pacífico (EUA).
+O monitor de sinal gasta 1 unidade a cada 20 segundos, só com a janela visível. Enquanto espera o encoder no horário de início, o agendador gasta 2 unidades a cada 15 segundos. Se a cota acabar, ela renova à meia-noite do horário do Pacífico (EUA). Conferir as rotinas não gasta cota: só a criação de cada transmissão. Para não esgotar a cota, o app cria no máximo 5 transmissões por minuto e, se o YouTube avisar que a cota acabou, pausa as rotinas por 1 hora. Você pode ter até 50 rotinas.
 
 **Login expira em 7 dias:** enquanto a credencial estiver em modo de teste no Google Cloud, o Google desconecta a conta a cada 7 dias e os agendamentos param. Para evitar, publique o app: no Google Cloud, abra **APIs e serviços → Tela de consentimento OAuth** e clique em **Publicar app**. Como só você usa a credencial, não é preciso passar pela verificação do Google; o aviso "app não verificado" continua aparecendo no login.
 
@@ -430,11 +461,15 @@ Os dados do app ficam na pasta `%LOCALAPPDATA%\StreamScheduler` (cole esse ender
 | --- | --- |
 | `client_secret.json` | A credencial do Google Cloud |
 | `token.bin` | O login da sua conta do YouTube, cifrado com a proteção do Windows (só o seu usuário, neste computador, consegue abrir) |
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 | `scheduler.db` | Agendamentos e log. Agendamentos encerrados e eventos com mais de 30 dias são apagados automaticamente |
 =======
 | `scheduler.db` | Agendamentos, rotinas (com as miniaturas delas) e log. Agendamentos encerrados, o histórico das rotinas e eventos com mais de 30 dias são apagados automaticamente |
 >>>>>>> Stashed changes
+=======
+| `scheduler.db` | Agendamentos, rotinas e log. Agendamentos encerrados, o histórico das rotinas e eventos com mais de 30 dias são apagados automaticamente |
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 | `instance.json` | Dados da execução atual do app (porta e chave de acesso temporária) |
 | `stream-scheduler.log` | Registro técnico, para diagnóstico |
 

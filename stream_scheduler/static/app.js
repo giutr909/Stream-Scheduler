@@ -13,11 +13,15 @@ const state = {
   keys: new Map(), shownKeys: new Set(),  // chaves secretas buscadas sob pedido (só em memória)
   editing: null, edKey: "", edKeyOriginal: "", pendingThumb: null,
   cal: null, mini: null,
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
   routines: [], rtEditing: null, rtDays: new Set(),
   rtThumbs: new Map(),  // slot ("all" ou "0".."6") -> { url, file, existing, remove }
 >>>>>>> Stashed changes
+=======
+  routines: [], rtEditing: null, rtDays: new Set(),
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 };
 let editorReturnView = "broadcasts";
 
@@ -136,7 +140,7 @@ async function loadTime(force = false) {
   }
 }
 $("#clock").addEventListener("click", () => loadTime(true));
-setInterval(() => { $("#clock-time").textContent = officialNow().toLocaleTimeString(LOCALE); }, 250);
+setInterval(() => { if (!document.hidden) $("#clock-time").textContent = officialNow().toLocaleTimeString(LOCALE); }, 250);
 setInterval(loadTime, 600000);
 
 // =====================================================================
@@ -152,7 +156,7 @@ function showView(name) {
        renderStreams(); refreshSignal();
        if (!state.broadcasts.length) api("/broadcasts?status=upcoming").then((l) => { state.broadcasts = l; renderStreams(); }).catch(() => {});
      },
-     jobs: loadJobs, events: loadEvents, settings: renderSettings })[name]?.();
+     routines: () => loadRoutines(), jobs: loadJobs, events: loadEvents, settings: renderSettings })[name]?.();
 }
 
 $("#nav").addEventListener("click", (e) => {
@@ -266,9 +270,9 @@ async function login() {
 }
 
 async function logout() {
-  if (!confirm(t("Desconectar a conta do YouTube?\n\nO acesso será revogado no Google e os agendamentos e o log salvos neste computador serão apagados. As transmissões no YouTube não são afetadas."))) return;
+  if (!confirm(t("Desconectar a conta do YouTube?\n\nO acesso será revogado no Google e os agendamentos, as rotinas e o log salvos neste computador serão apagados. As transmissões no YouTube não são afetadas."))) return;
   await act(() => api("/auth/logout", { method: "POST" }), t("Conta desconectada"));
-  state.keys.clear(); state.shownKeys.clear();
+  state.keys.clear(); state.shownKeys.clear(); state.routines = [];
   refreshAuth();
 }
 
@@ -909,12 +913,16 @@ setInterval(() => {
   const v = currentView();
   if (v === "jobs") loadJobs(true);
   if (v === "events") loadEvents();
+  if (v === "routines" && !$("#dlg-routine").open) loadRoutines(true);
   if (v === "broadcasts" && state.jobs.some((j) => j.state === "starting")) loadBroadcasts();
 }, 10000);
 
 // =====================================================================
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 // Rotinas (transmissões recorrentes)
 // =====================================================================
 // Dias no formato do servidor: segunda = 0 ... domingo = 6. Na tela seguem a ordem do
@@ -973,7 +981,10 @@ function renderRoutines() {
         <div class="meta small">
           <span>${t("Cria no YouTube {x} antes", { x: esc(aheadLabel(r.ahead_hours)) })}</span>
           ${r.auto_stop ? `<span>${t("encerra automaticamente")}</span>` : ""}
+<<<<<<< HEAD
           ${r.thumbnails?.length ? `<span>🖼 ${esc(r.thumbnails.map((s) => (s === "all" ? t("todos os dias") : DOW[pyToJs(Number(s))])).join(", "))}</span>` : ""}
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
           <span>${t("espera {n} min", { n: Number(r.wait_minutes) })}</span>
           ${runs ? `<span class="rt-runs">${t("Últimas:")} ${runs}</span>` : ""}
         </div>
@@ -1025,12 +1036,20 @@ $("#rt-days").addEventListener("click", (e) => {
   const b = e.target.closest("[data-day]"); if (!b) return;
   const d = Number(b.dataset.day);
   state.rtDays.has(d) ? state.rtDays.delete(d) : state.rtDays.add(d);
+<<<<<<< HEAD
   renderRtDays(); renderRtThumbs(); schedulePreview();
+=======
+  renderRtDays(); schedulePreview();
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 });
 $("#rt-day-presets").addEventListener("click", (e) => {
   const k = e.target.dataset.preset; if (!k) return;
   state.rtDays = new Set({ weekdays: [0, 1, 2, 3, 4], weekend: [5, 6], all: [0, 1, 2, 3, 4, 5, 6], none: [] }[k]);
+<<<<<<< HEAD
   renderRtDays(); renderRtThumbs(); schedulePreview();
+=======
+  renderRtDays(); schedulePreview();
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 });
 [rtForm.title_template, rtForm.description_template].forEach((f) => f.addEventListener("focus", () => { rtLastField = f; }));
 $("#rt-tokens").addEventListener("click", (e) => {
@@ -1068,6 +1087,7 @@ async function renderRtPreview() {
   }
 }
 
+<<<<<<< HEAD
 // ---- miniaturas da rotina (geral e por dia da semana)
 // A imagem é buscada com o token da API (um <img src> não mandaria o cabeçalho) e mostrada via blob:.
 async function fetchRoutineThumb(id, slot) {
@@ -1131,6 +1151,8 @@ async function saveRtThumbs(id) {
   }
 }
 
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 function fillRtStreams(selected) {
   const sel = rtForm.stream_id;
   const opts = state.streams.map((s) => `<option value="${esc(s.id)}">${esc(s.snippet.title)} (${esc((s.cdn?.ingestionType ?? "").toUpperCase())})</option>`);
@@ -1161,6 +1183,7 @@ async function openRoutine(r) {
   rtForm.ahead_hours.value = String(ahead);
   fillRtStreams(r?.stream_id);
   rtLastField = null;
+<<<<<<< HEAD
   clearRtThumbs();
   renderRtDays(); renderRtThumbs(); renderRtPreview();
   $("#dlg-routine").showModal();
@@ -1171,6 +1194,11 @@ async function openRoutine(r) {
     for (const [slot, url] of loaded) if (!state.rtThumbs.has(slot)) state.rtThumbs.set(slot, { url, file: null, existing: true, remove: false });
     renderRtThumbs();
   }
+=======
+  renderRtDays(); renderRtPreview();
+  $("#dlg-routine").showModal();
+  rtForm.name.focus();
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 }
 
 rtForm.addEventListener("submit", async (e) => {
@@ -1192,11 +1220,17 @@ rtForm.addEventListener("submit", async (e) => {
   btn.disabled = true;
   try {
     const r = state.rtEditing;
+<<<<<<< HEAD
     const saved = await act(() => (r ? api(`/routines/${Number(r.id)}`, { method: "PUT", body }) : api("/routines", { method: "POST", body })),
       r ? t("Rotina atualizada") : t("Rotina criada"));
     await saveRtThumbs(saved.id);
     $("#dlg-routine").close();
     clearRtThumbs();
+=======
+    await act(() => (r ? api(`/routines/${Number(r.id)}`, { method: "PUT", body }) : api("/routines", { method: "POST", body })),
+      r ? t("Rotina atualizada") : t("Rotina criada"));
+    $("#dlg-routine").close();
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     invalidateBroadcasts();
     loadRoutines(true);
   } catch { /* erro já exibido; o formulário continua aberto */ } finally { btn.disabled = false; }
@@ -1212,7 +1246,10 @@ async function deleteRoutine(id) {
 }
 
 // =====================================================================
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 // Configurações
 // =====================================================================
 async function renderSettings() {
@@ -1285,14 +1322,21 @@ const ACTIONS = {
   "delete-broadcast": (id) => deleteBroadcast(id),
   "delete-stream": (id) => deleteStream(id),
   "cancel-job": (id) => cancelJob(id),
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
   "reload-routines": () => loadRoutines(),
   "new-routine": () => openRoutine(null),
   "edit-routine": (id) => openRoutine(state.routines.find((r) => r.id === Number(id))),
   "delete-routine": (id) => deleteRoutine(id),
+<<<<<<< HEAD
   "routine-cancel": () => { $("#dlg-routine").close(); clearRtThumbs(); },
 >>>>>>> Stashed changes
+=======
+  "routine-cancel": () => $("#dlg-routine").close(),
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 };
 document.addEventListener("click", (e) => {
   const el = e.target.closest("[data-action]");
@@ -1310,6 +1354,7 @@ document.addEventListener("click", (e) => {
   const info = await api("/app").catch(() => ({}));
   i18nReady(info.language);
   buildCalendarNames();
+  buildRoutineDialog();
   if (info.version) $("#app-version").textContent = `v${info.version}`;
   loadTime();
   try { await refreshAuth(); } catch (e) { toast(t("Falha ao falar com o servidor local: {error}", { error: e.message }), true); }

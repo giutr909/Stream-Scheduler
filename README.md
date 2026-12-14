@@ -35,6 +35,7 @@ hardware…); o app só cuida da agenda e das transições da transmissão no Yo
 - [Telas](#telas)
 - [Instalação](#instalação)
 - [Como o início automático funciona](#como-o-início-automático-funciona)
+- [Rotinas (transmissões recorrentes)](#rotinas-transmissões-recorrentes)
 - [Limites](#limites)
 - [Privacidade e segurança](#privacidade-e-segurança)
 - [Desenvolvimento](#desenvolvimento)
@@ -61,15 +62,22 @@ hardware…); o app só cuida da agenda e das transições da transmissão no Yo
 - **Miniatura**: arraste ou escolha uma imagem. Imagens grandes viram JPG 1280×720 com menos de 2 MB.
 - **Início automático** no horário: espera o sinal do encoder e coloca no ar (passando por
   "testing" quando preciso). **Encerramento automático** opcional no término.
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 - **Rotinas (transmissões recorrentes)**: "toda terça e quinta, das 20:00 às 21:30". O app cria
   cada transmissão no YouTube com antecedência, vincula a chave e coloca no ar no horário. O
   **título e a descrição são gerados por modelo**, com marcadores como `{data}`, `{hora}`,
   `{dia_semana}` e `{n}` (número sequencial): `Live Semanal #{n} — {data}` vira
+<<<<<<< HEAD
   `Live Semanal #43 — 15/12/2026`. **Miniatura** geral da rotina ou uma diferente para cada dia da
   semana.
 >>>>>>> Stashed changes
+=======
+  `Live Semanal #43 — 15/12/2026`.
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 - **Hora oficial pela internet**: NTP.br (Hora Legal Brasileira), com Google, pool.ntp.org e HTTPS
   como alternativas. Todo agendamento usa essa hora, não o relógio do PC.
 - Log de eventos e histórico de agendamentos.
@@ -93,6 +101,12 @@ hardware…); o app só cuida da agenda e das transições da transmissão no Yo
 ### Chaves de transmissão e sinal do encoder
 
 ![Tela de chaves de transmissão exibindo SINAL ON/OFF, saúde do sinal, servidor e chave mascarada com botão copiar](docs/images/05-chaves-sinal.png)
+
+### Rotinas: transmissões recorrentes com título automático
+
+![Tela de rotinas com dias da semana, horário, próxima transmissão e título gerado, e chave com sinal](docs/images/08-rotinas.png)
+
+![Formulário de nova rotina com dias da semana, horário, modelo de título com marcadores e pré-visualização das próximas transmissões](docs/images/09-nova-rotina.png)
 
 ### Fila de agendamentos automáticos
 
@@ -146,8 +160,11 @@ A primeira configuração é a mesma do Windows. Os dados ficam em `~/.local/sha
 **O app precisa estar aberto (pode ser só na bandeja)** para executar os agendamentos.
 Por isso a opção "Iniciar com o Windows" vem recomendada.
 
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 ## Rotinas (transmissões recorrentes)
 
 Uma rotina é a receita de uma transmissão que se repete: dias da semana, horário de início e de
@@ -155,8 +172,13 @@ término, modelo de título e de descrição, chave, privacidade e latência.
 
 1. A cada minuto o app confere as rotinas ativas (só no banco local, sem gastar cota).
 2. Quando uma ocorrência entra na **antecedência** da rotina (1 hora a 7 dias; padrão 1 dia), o app
+<<<<<<< HEAD
    cria a transmissão no YouTube com o título e a descrição gerados, vincula a chave, envia a
    miniatura e agenda o início automático (e o encerramento, se marcado).
+=======
+   cria a transmissão no YouTube com o título e a descrição gerados, vincula a chave e agenda o
+   início automático (e o encerramento, se marcado).
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 3. No horário, ela segue o fluxo normal do [início automático](#como-o-início-automático-funciona).
 
 | Marcador (pt) | en | es | Exemplo |
@@ -177,19 +199,26 @@ do app. Os horários são do fuso configurado no computador.
 - **Pausar** uma rotina cancela o início automático das transmissões que ela já criou;
   **reativar** devolve. **Excluir** cancela o início automático; as transmissões continuam no
   YouTube.
+<<<<<<< HEAD
 - **Miniaturas**: uma para todas as transmissões da rotina e, se quiser, uma diferente para cada dia
   da semana; a do dia tem prioridade. As imagens são regravadas em JPEG 1280×720, sem metadados
   (EXIF/GPS). Exige canal verificado no YouTube; se o envio falhar, a transmissão é criada mesmo
   assim e o aviso aparece na rotina.
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 - Para **pular uma data**, exclua a transmissão daquela data em **Transmissões**: a rotina não a
   recria.
 - Editar a rotina vale para as próximas transmissões criadas; as já criadas não mudam.
 
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 ## Limites
 
 - **Cota da API**: 10.000 unidades/dia por projeto do Google Cloud. Uma consulta de lista custa 1
   unidade; criar, editar, vincular, transicionar, excluir ou enviar miniatura custa 50. O monitor de
+<<<<<<< HEAD
 <<<<<<< Updated upstream
   sinal gasta 1 unidade a cada 20 s, só com a janela visível.
 =======
@@ -199,6 +228,13 @@ do app. Os horários são do fuso configurado no computador.
   pausa as rotinas por 1 h quando o YouTube avisa que a cota acabou.
 - **Rotinas**: até 50 rotinas, com antecedência máxima de 7 dias.
 >>>>>>> Stashed changes
+=======
+  sinal gasta 1 unidade a cada 20 s, só com a janela visível. Cada transmissão criada por uma rotina
+  custa cerca de 100 unidades (criar + vincular a chave). Para proteger a cota, o app cria no máximo
+  5 transmissões por minuto, espera cada vez mais entre tentativas que falharam (10 min a 6 h) e
+  pausa as rotinas por 1 h quando o YouTube avisa que a cota acabou.
+- **Rotinas**: até 50 rotinas, com antecedência máxima de 7 dias.
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 - **Login em modo de teste**: enquanto o app OAuth estiver em "Teste" no Google Cloud, o login
   expira em 7 dias. Publique o app na tela de consentimento para evitar isso.
 - O servidor interno escuta só em `127.0.0.1`.
@@ -210,8 +246,9 @@ do app. Os horários são do fuso configurado no computador.
 - **Você usa a sua própria credencial** do Google Cloud. Nenhuma chave de API ou segredo OAuth vem
   embutido no app ou no repositório.
 - No Windows o login fica cifrado com DPAPI; no Linux fica num arquivo legível só pelo seu usuário
-  (permissão `0600`). **Desconectar** revoga o acesso no Google e apaga os dados locais.
-- Agendamentos encerrados e o log são apagados automaticamente depois de 30 dias.
+  (permissão `0600`). **Desconectar** revoga o acesso no Google e apaga os dados locais
+  (agendamentos, rotinas e log).
+- Agendamentos encerrados, o histórico das rotinas e o log são apagados automaticamente depois de 30 dias.
 - Ao conectar sua conta você concorda com os [Termos de Serviço do YouTube](https://www.youtube.com/t/terms)
   e com os [Termos de Uso](TERMS.md) do app; o acesso aos dados segue a
   [Política de Privacidade do Google](https://policies.google.com/privacy).
@@ -261,12 +298,13 @@ run.py                         ponto de entrada (desktop / serve / auth / logout
 stream_scheduler/
   desktop.py                   janela nativa (pywebview), bandeja (pystray), instância única
   web.py                       API REST local (FastAPI)
-  scheduler.py                 loop que inicia/encerra transmissões no horário
+  scheduler.py                 loop que inicia/encerra transmissões no horário e executa as rotinas
+  routines.py                  rotinas: ocorrências por dia da semana e modelos de título/descrição
   youtube_client.py            YouTube Data API v3 + OAuth
   security.py                  token da API local, DPAPI (Windows), cabeçalhos, permissões da pasta
   timeutil.py                  hora oficial (NTP / HTTPS) e datas
   imaging.py                   conversão das miniaturas
-  storage.py                   SQLite: agendamentos e log
+  storage.py                   SQLite: agendamentos, rotinas e log
   i18n.py                      idiomas (pt-BR, en, es) das mensagens do servidor e da bandeja
   static/                      interface (index.html, app.js, i18n.js, app.css)
 build/

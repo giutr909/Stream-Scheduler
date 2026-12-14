@@ -103,9 +103,9 @@ const I18N = {
   "Credenciais importadas. Agora faça login com a conta Google dona do canal. O navegador vai abrir para você autorizar o acesso.": ["Credentials imported. Now sign in with the Google account that owns the channel. The browser will open so you can authorize access.", "Credenciales importadas. Ahora inicia sesión con la cuenta de Google dueña del canal. El navegador se abrirá para que autorices el acceso."],
   "Trocar arquivo de credenciais": ["Replace credentials file", "Cambiar archivo de credenciales"],
   "Credenciais importadas": ["Credentials imported", "Credenciales importadas"],
-  "Desconectar a conta do YouTube?\n\nO acesso será revogado no Google e os agendamentos e o log salvos neste computador serão apagados. As transmissões no YouTube não são afetadas.": [
-    "Disconnect the YouTube account?\n\nAccess will be revoked at Google, and the schedules and log saved on this computer will be deleted. Broadcasts on YouTube are not affected.",
-    "¿Desconectar la cuenta de YouTube?\n\nEl acceso se revocará en Google y se borrarán las programaciones y el registro guardados en este equipo. Las transmisiones en YouTube no se ven afectadas."],
+  "Desconectar a conta do YouTube?\n\nO acesso será revogado no Google e os agendamentos, as rotinas e o log salvos neste computador serão apagados. As transmissões no YouTube não são afetadas.": [
+    "Disconnect the YouTube account?\n\nAccess will be revoked at Google, and the schedules, routines and log saved on this computer will be deleted. Broadcasts on YouTube are not affected.",
+    "¿Desconectar la cuenta de YouTube?\n\nEl acceso se revocará en Google y se borrarán las programaciones, las rutinas y el registro guardados en este equipo. Las transmisiones en YouTube no se ven afectadas."],
   "Conta desconectada": ["Account disconnected", "Cuenta desconectada"],
   "chave não encontrada": ["key not found", "clave no encontrada"],
   "SINAL ON · instável": ["SIGNAL ON · unstable", "SEÑAL ON · inestable"],
@@ -237,8 +237,11 @@ const I18N = {
   "Concluído": ["Done", "Completado"],
   "Falhou": ["Failed", "Falló"],
   "Cancelado": ["Cancelled", "Cancelado"],
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
   // ---- rotinas ----
   "Rotinas": ["Routines", "Rutinas"],
   "Transmissões recorrentes: o app cria cada uma no YouTube e coloca no ar no horário.": ["Recurring broadcasts: the app creates each one on YouTube and takes it live on time.", "Transmisiones recurrentes: la app crea cada una en YouTube y la pone al aire a la hora."],
@@ -294,6 +297,7 @@ const I18N = {
   "Nenhuma chave: crie uma em Chaves e sinal": ["No keys: create one in Keys & signal", "Sin claves: crea una en Claves y señal"],
   "Ao vivo · {dia_semana}, {data} às {hora}": ["Live · {weekday}, {date} at {time}", "En vivo · {dia_semana}, {fecha} a las {hora}"],
   "Escolha pelo menos um dia da semana": ["Pick at least one day of the week", "Elige al menos un día de la semana"],
+<<<<<<< HEAD
   "Miniaturas (clique para escolher a imagem)": ["Thumbnails (click to choose the image)", "Miniaturas (haz clic para elegir la imagen)"],
   "A miniatura do dia da semana tem prioridade sobre a de todos os dias. Imagens grandes são redimensionadas para 1280×720. O canal precisa ser verificado no YouTube para usar miniaturas.": ["The weekday thumbnail takes priority over the every-day one. Large images are resized to 1280×720. The channel must be verified on YouTube to use thumbnails.", "La miniatura del día de la semana tiene prioridad sobre la de todos los días. Las imágenes grandes se redimensionan a 1280×720. El canal debe estar verificado en YouTube para usar miniaturas."],
   "todos os dias": ["every day", "todos los días"],
@@ -301,6 +305,10 @@ const I18N = {
   "Escolha a chave de transmissão": ["Pick the stream key", "Elige la clave de transmisión"],
   "Excluir a rotina \"{name}\"?\n\nO início automático das transmissões que ela já criou é cancelado. As transmissões continuam no YouTube (exclua-as em Transmissões, se quiser).": ["Delete the routine \"{name}\"?\n\nThe automatic start of the broadcasts it already created is cancelled. The broadcasts stay on YouTube (delete them in Broadcasts if you want).", "¿Eliminar la rutina \"{name}\"?\n\nSe cancela el inicio automático de las transmisiones que ya creó. Las transmisiones siguen en YouTube (elimínalas en Transmisiones si quieres)."],
 >>>>>>> Stashed changes
+=======
+  "Escolha a chave de transmissão": ["Pick the stream key", "Elige la clave de transmisión"],
+  "Excluir a rotina \"{name}\"?\n\nO início automático das transmissões que ela já criou é cancelado. As transmissões continuam no YouTube (exclua-as em Transmissões, se quiser).": ["Delete the routine \"{name}\"?\n\nThe automatic start of the broadcasts it already created is cancelled. The broadcasts stay on YouTube (delete them in Broadcasts if you want).", "¿Eliminar la rutina \"{name}\"?\n\nSe cancela el inicio automático de las transmisiones que ya creó. Las transmisiones siguen en YouTube (elimínalas en Transmisiones si quieres)."],
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 };
 
 const _LANG_INDEX = { en: 0, es: 1 };

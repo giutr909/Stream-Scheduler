@@ -9,6 +9,11 @@ Fluxo de um agendamento:
 
 Importante: o YouTube só aceita a transição para "live" quando o encoder
 (OBS, vMix, hardware...) já está enviando vídeo para a chave da transmissão.
+
+Rotinas (routines.py): a cada minuto (ou logo após uma rotina mudar) o loop confere se alguma
+ocorrência entrou na janela de antecedência da rotina; se sim, cria a transmissão no YouTube,
+vincula a chave e cria o agendamento normal acima. Cada ocorrência é reservada no banco antes
+da chamada à API, então nunca vira duas transmissões.
 """
 
 import logging
@@ -19,14 +24,21 @@ from datetime import timedelta
 from googleapiclient.errors import HttpError
 
 from .i18n import tr
+from .routines import occurrences, render_description, render_title
 from .storage import Store
-from .timeutil import parse_iso, utcnow
+from .timeutil import parse_iso, to_iso, utcnow
 from .youtube_client import NotAuthenticated, YouTubeClient, api_error
 
 log = logging.getLogger(__name__)
 
 LIVE_RECHECK_SECONDS = 300  # de quanto em quanto tempo conferir se uma live já terminou
 PURGE_EVERY_SECONDS = 24 * 3600  # limpeza diária dos dados antigos (storage.RETENTION_DAYS)
+ROUTINE_CHECK_SECONDS = 60  # de quanto em quanto tempo conferir as rotinas (só banco local, sem API)
+ROUTINE_MAX_PER_PASS = 5  # no máximo 5 transmissões criadas por ciclo (protege a cota diária)
+ROUTINE_RETRY_SECONDS = 600  # após uma falha: 10 min, 20 min, 40 min... até 6 h
+ROUTINE_RETRY_MAX = 6 * 3600
+QUOTA_BACKOFF_SECONDS = 3600  # cota da API esgotada: rotinas param por 1 h
+QUOTA_REASONS = {"quotaExceeded", "dailyLimitExceeded", "rateLimitExceeded", "userRateLimitExceeded"}
 
 
 class Scheduler:
@@ -39,6 +51,10 @@ class Scheduler:
         self._thread: threading.Thread | None = None
         self._last_live_check: dict[int, float] = {}
         self._last_purge: float | None = None
+        self._last_routine_check: float | None = None
+        self._routines_due = True
+        self._routine_retry: dict[int, tuple[float, int]] = {}  # rotina -> (tentar após, nº de falhas)
+        self._quota_backoff_until = 0.0
 
     # ------------------------------------------------------------ lifecycle
     def start(self) -> None:
@@ -53,9 +69,17 @@ class Scheduler:
         """Força uma verificação imediata."""
         self._wake.set()
 
+    def routine_changed(self, routine_id: int | None = None) -> None:
+        """Rotina criada/alterada/ativada: zera a espera após falhas e confere já."""
+        if routine_id is not None:
+            self._routine_retry.pop(routine_id, None)
+        self._routines_due = True
+        self._wake.set()
+
     def _run(self) -> None:
         while not self._stop.is_set():
             self._purge_if_due()
+            self._routines_if_due()
             try:
                 self.tick()
             except Exception:
@@ -75,8 +99,11 @@ class Scheduler:
         except Exception:
             log.exception("Falha ao apagar dados antigos")
 
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     # ------------------------------------------------------------- rotinas
     def _routines_if_due(self) -> None:
         now = time.monotonic()
@@ -173,9 +200,12 @@ class Scheduler:
             warning = tr("Transmissão criada, mas falhou ao vincular a chave: {error}", error=api_error(e)[1])
         except Exception as e:  # noqa: BLE001
             warning = tr("Transmissão criada, mas falhou ao vincular a chave: {error}", error=type(e).__name__)
+<<<<<<< HEAD
         thumb_warning = self._upload_routine_thumb(routine_id, bid, start)
         if thumb_warning:
             warning = f"{warning} · {thumb_warning}" if warning else thumb_warning
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
         job = self.store.add_job(bid, title, start, end, routine["auto_stop"] and bool(end), routine["wait_minutes"])
         self.store.finish_run(run_id, "created", warning, job_id=job["id"])
         self.store.update_routine(routine_id, last_error=warning)
@@ -185,6 +215,7 @@ class Scheduler:
         self._routine_retry.pop(routine_id, None)
         return True
 
+<<<<<<< HEAD
     def _upload_routine_thumb(self, routine_id: int, broadcast_id: str, start) -> str | None:
         """Envia a miniatura da ocorrência (a do dia da semana tem prioridade sobre a geral).
         Falhar aqui não impede a transmissão: retorna o aviso, ou None."""
@@ -202,6 +233,8 @@ class Scheduler:
         except Exception as e:  # noqa: BLE001
             return tr("Miniatura não enviada: {error}", error=type(e).__name__)
 
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     def _routine_failed(self, routine: dict, reason: str, message: str) -> None:
         if reason in QUOTA_REASONS:
             self._quota_backoff_until = time.monotonic() + QUOTA_BACKOFF_SECONDS
@@ -212,7 +245,10 @@ class Scheduler:
             self.store.update_routine(routine["id"], last_error=message)
             self.store.log(None, "error", f"[{routine['name']}] {message}")
 
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     # ----------------------------------------------------------------- tick
     def tick(self) -> None:
         jobs = self.store.active_jobs()

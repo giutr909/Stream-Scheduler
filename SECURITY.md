@@ -6,8 +6,8 @@ Só a versão mais recente recebe correções de segurança.
 
 | Versão | Suporte |
 | --- | --- |
-| 1.2.x | ✅ |
-| < 1.2 | ❌ |
+| 1.3.x | ✅ |
+| < 1.3 | ❌ |
 
 ## Como reportar uma vulnerabilidade
 
@@ -44,8 +44,8 @@ para o modo `serve`.
   protegido pelas permissões do sistema: pasta `0700` e arquivos sensíveis `0600`, ou seja, só o seu
   usuário (e o root) consegue ler. Use criptografia de disco ou da pasta pessoal se o computador
   for compartilhado ou portátil.
-- **Desconectar** apaga o token, revoga o acesso no Google e apaga os agendamentos e o log locais.
-- Agendamentos encerrados e eventos do log são apagados automaticamente depois de 30 dias.
+- **Desconectar** apaga o token, revoga o acesso no Google e apaga os agendamentos, as rotinas e o log locais.
+- Agendamentos encerrados, o histórico das rotinas e eventos do log são apagados automaticamente depois de 30 dias.
 - A chave de transmissão não vem nas listagens: só é entregue quando o usuário clica em mostrar ou
   copiar. Se ela aparecer embutida em outro campo (endereços HLS/DASH, `?cid=`), é trocada por `{chave}`.
 - Credenciais, tokens, banco e logs ficam em `%LOCALAPPDATA%\StreamScheduler` (Windows) ou
@@ -63,18 +63,24 @@ para o modo `serve`.
 - Uploads têm limite de tamanho. As imagens são validadas por formato e resolução (contra bombas de
   descompressão).
 - Toda miniatura é regravada em JPEG, então EXIF/GPS nunca vai para o YouTube.
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 - Modelos de título e descrição das rotinas são preenchidos por uma expressão regular com uma lista
   fechada de marcadores (`{data}`, `{hora}`...). O texto do usuário nunca passa por `str.format`, que
   permitiria ler atributos de objetos (`{0.__class__}`). `<` e `>` são trocados, e o título é cortado
   em 100 caracteres.
 - Rotinas: dias `0–6`, horários `HH:MM`, antecedência de 1 h a 7 dias, no máximo 50 rotinas; a chave
   escolhida é conferida no YouTube antes de salvar.
+<<<<<<< HEAD
 - Miniaturas das rotinas passam pela mesma validação das miniaturas avulsas (formato, resolução,
   regravação em JPEG sem metadados) antes de serem guardadas. São lidas só pela API local, com o
   token, e mostradas na janela como `blob:`.
 >>>>>>> Stashed changes
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 
 ### Navegador
 
@@ -93,6 +99,14 @@ para o modo `serve`.
 
 - As mudanças de estado só valem se o agendamento não foi alterado no meio do ciclo, então um
   cancelamento nunca é sobrescrito.
+- Rotinas: cada ocorrência é reservada no banco (`UNIQUE` por rotina e horário) antes da chamada à
+  API, então nunca vira duas transmissões. Se o YouTube recusar (erro 4xx), a reserva é desfeita e a
+  data é tentada de novo; se a resposta for incerta (erro 5xx ou rede), a data fica como falha para
+  conferência, em vez de arriscar uma transmissão duplicada. Uma criação interrompida pelo
+  fechamento do app também fica como falha.
+- Proteção da cota da API: no máximo 5 transmissões criadas por minuto, espera crescente após falhas
+  (10 min a 6 h) e pausa de 1 h quando o YouTube informa cota esgotada. Conferir as rotinas usa só o
+  banco local.
 
 ### Cadeia de build
 

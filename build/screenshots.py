@@ -232,6 +232,8 @@ def start_server():
         ts = (NOW + timedelta(minutes=minutes)).astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
         store._write("INSERT INTO events (ts, job_id, level, message) VALUES (?,?,?,?)", (ts, None, level, msg))
 
+    _seed_routines(store)
+
     server = uvicorn.Server(uvicorn.Config(web.app, host="127.0.0.1", port=0, log_level="warning"))
     threading.Thread(target=server.run, daemon=True).start()
     while not server.started:
@@ -240,8 +242,11 @@ def start_server():
     return fake, f"http://127.0.0.1:{port}/", API_TOKEN
 
 
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 def _seed_routines(store) -> None:
     """Rotinas fictícias. As próximas ocorrências são calculadas pela hora real do PC."""
     from stream_scheduler.timeutil import to_iso, utcnow
@@ -258,17 +263,23 @@ def _seed_routines(store) -> None:
         name="Ensaio do Coral", weekdays=[5], start_time="15:00", end_time="17:00",
         title_template="Ensaio do Coral — {data}", privacy="unlisted", stream_id="stream-vmix", ahead_hours=24,
         enabled=False)
+<<<<<<< HEAD
     from stream_scheduler.imaging import prepare_thumbnail
 
     store.set_routine_thumb(culto["id"], "all", *prepare_thumbnail(
         thumbnail("Culto de Domingo", "Ao vivo", (220, 60, 60))))
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     for weeks, state in ((3, "created"), (2, "created"), (1, "created")):
         when = to_iso(utcnow() - timedelta(weeks=weeks))
         run_id, _ = store.reserve_run(culto["id"], when)
         store.finish_run(run_id, state, broadcast_id=f"bc-old-{weeks}")
 
 
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 # ------------------------------------------------------------------ prints
 SCENES = [
     # arquivo, tela, altura da janela (px CSS; a largura é 1280 e a escala 1.5 => 1920 px)
@@ -279,11 +290,16 @@ SCENES = [
     ("05-chaves-sinal.png", "streams", 800),
     ("06-agendamentos.png", "jobs", 760),
     ("07-configuracoes.png", "settings", 780),
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
     ("08-rotinas.png", "routines", 700),
     ("09-nova-rotina.png", "routine-new", 1440),
 >>>>>>> Stashed changes
+=======
+    ("08-rotinas.png", "routines", 700),
+    ("09-nova-rotina.png", "routine-new", 1290),
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 ]
 
 
@@ -317,13 +333,15 @@ def main() -> None:
                 content_type="image/png", body=thumbs.get(r.request.url.split("/")[-2], avatar_png)))
             page.route("https://yt3.googleusercontent.com/**", lambda r: r.fulfill(content_type="image/png",
                                                                                     body=avatar_png))
-            hash_view = "" if view == "setup" else f"&v={view}"
+            hash_view = "" if view == "setup" else f"&v={'routines' if view == 'routine-new' else view}"
             page.goto(f"{base}#k={token}{hash_view}")
             page.wait_for_load_state("networkidle")
             if view == "broadcasts":
                 page.click("#bc-filter button[data-f=all]")
             elif view == "new":
                 _fill_editor(page)
+            elif view == "routine-new":
+                _fill_routine(page)
             page.wait_for_load_state("networkidle")
             page.wait_for_timeout(600)  # animações e imagens
             page.mouse.move(0, height - 1)  # sem hover em botões
@@ -348,8 +366,11 @@ def _fill_editor(page) -> None:
     page.click("#ed-heading")  # tira o foco dos campos
 
 
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 def _fill_routine(page) -> None:
     page.click("button[data-action=new-routine]")
     page.fill("#routine-form input[name=name]", "Culto de Quarta")
@@ -362,15 +383,21 @@ def _fill_routine(page) -> None:
     page.fill("#routine-form input[name=next_number]", "12")
     page.select_option("#routine-form select[name=privacy]", "public")
     page.check("#routine-form input[name=auto_stop]")
+<<<<<<< HEAD
     for slot, (cap, sub, color) in {"all": ("Culto de Quarta", "Ao vivo", (59, 130, 246)),
                                     "2": ("Quarta da Família", "Especial", (34, 197, 94))}.items():
         page.evaluate(f"rtThumbSlot = '{slot}'")
         page.set_input_files("#rt-thumb-file", files=[{"name": "capa.png", "mimeType": "image/png",
                                                         "buffer": thumbnail(cap, sub, color)}])
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     page.click("#rt-heading")
     page.wait_for_timeout(700)  # pré-visualização (com espera de digitação)
 
 
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 if __name__ == "__main__":
     main()

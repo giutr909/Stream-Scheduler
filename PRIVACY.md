@@ -56,11 +56,15 @@ SYSTEM e aos administradores; no Linux, ao root):
 | --- | --- | --- |
 | `client_secret.json` | A credencial OAuth que **você** criou no Google Cloud | Até você trocar ou apagar |
 | `token.bin` | O login da conta: cifrado com DPAPI no Windows; no Linux, sem cifra, com permissão só do seu usuário (`0600`) | Até você clicar em **Desconectar** (o token também é revogado no Google) |
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 | `scheduler.db` | Agendamentos (ID e título da transmissão, horários, estado) e o log de eventos | Agendamentos encerrados e eventos: apagados automaticamente após **30 dias**. Tudo é apagado ao **Desconectar** |
 =======
 | `scheduler.db` | Agendamentos (ID e título da transmissão, horários, estado), rotinas (nome, dias e horários, modelos de título e descrição, miniaturas escolhidas por você, ID da chave e opções da transmissão), o histórico das transmissões criadas pelas rotinas e o log de eventos | Agendamentos encerrados, histórico das rotinas e eventos: apagados automaticamente após **30 dias**. As rotinas ficam até você excluí-las. Tudo é apagado ao **Desconectar** |
 >>>>>>> Stashed changes
+=======
+| `scheduler.db` | Agendamentos (ID e título da transmissão, horários, estado), rotinas (nome, dias e horários, modelos de título e descrição, ID da chave e opções da transmissão), o histórico das transmissões criadas pelas rotinas e o log de eventos | Agendamentos encerrados, histórico das rotinas e eventos: apagados automaticamente após **30 dias**. As rotinas ficam até você excluí-las. Tudo é apagado ao **Desconectar** |
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 | `settings.json` | Preferências do app (por enquanto, só o idioma) | Até você apagar a pasta de dados |
 | `stream-scheduler.log` | Registro técnico para diagnóstico | Rotativo, no máximo cerca de 4 MB |
 | `webview/` | Cache da janela do app | Até você apagar a pasta |
@@ -83,10 +87,10 @@ Nenhum dado é enviado aos mantenedores do Stream Scheduler.
 
 Como os dados estão com você, você exerce os direitos do art. 18 da LGPD diretamente:
 
-- **Acesso:** abra a pasta de dados, a tela **Log** ou a tela **Agendamentos**.
+- **Acesso:** abra a pasta de dados, a tela **Log**, a tela **Agendamentos** ou a tela **Rotinas**.
 - **Revogar o consentimento:** **Configurações → Desconectar**, ou remova o app em
   <https://myaccount.google.com/permissions>.
-- **Eliminação:** **Desconectar** apaga os agendamentos e o log. Para apagar tudo, apague a pasta de
+- **Eliminação:** **Desconectar** apaga os agendamentos, as rotinas e o log. Para apagar tudo, apague a pasta de
   dados, ou desinstale o app e responda **Sim** quando o desinstalador perguntar se deve apagar os
   dados (no Linux: `sudo apt remove stream-scheduler` e apague `~/.local/share/stream-scheduler`). Transmissões e chaves ficam no YouTube e são
   gerenciadas lá.

@@ -1,4 +1,4 @@
-"""Persistência local (SQLite) dos agendamentos e do log de eventos."""
+"""Persistência local (SQLite) dos agendamentos, das rotinas e do log de eventos."""
 
 import sqlite3
 import threading
@@ -29,6 +29,8 @@ CREATE TABLE IF NOT EXISTS jobs (
     updated_at    TEXT    NOT NULL
 );
 CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state);
+CREATE INDEX IF NOT EXISTS jobs_broadcast ON jobs(broadcast_id);
+CREATE INDEX IF NOT EXISTS jobs_start ON jobs(start_at);
 CREATE TABLE IF NOT EXISTS events (
     id       INTEGER PRIMARY KEY AUTOINCREMENT,
     ts       TEXT    NOT NULL,
@@ -36,8 +38,11 @@ CREATE TABLE IF NOT EXISTS events (
     level    TEXT    NOT NULL,
     message  TEXT    NOT NULL
 );
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 CREATE INDEX IF NOT EXISTS events_ts ON events(ts);
 CREATE TABLE IF NOT EXISTS routines (
     id                   INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -75,6 +80,7 @@ CREATE TABLE IF NOT EXISTS routine_runs (
     created_at    TEXT    NOT NULL,
     UNIQUE (routine_id, occurrence_at)
 );
+<<<<<<< HEAD
 -- Miniaturas das rotinas, já regravadas em JPEG (imaging.prepare_thumbnail).
 -- slot: 'all' (todas as transmissões) ou '0'..'6' (só naquele dia da semana; segunda = 0).
 CREATE TABLE IF NOT EXISTS routine_thumbs (
@@ -86,9 +92,17 @@ CREATE TABLE IF NOT EXISTS routine_thumbs (
     PRIMARY KEY (routine_id, slot)
 );
 >>>>>>> Stashed changes
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
 """
 
 JOB_FIELDS = {"title", "start_at", "end_at", "auto_stop", "wait_minutes", "state", "message"}
+ROUTINE_FIELDS = {
+    "name", "enabled", "weekdays", "start_time", "end_time", "title_template", "description_template", "privacy",
+    "latency", "made_for_kids", "enable_dvr", "stream_id", "auto_stop", "wait_minutes", "ahead_hours",
+    "next_number", "last_error",
+}
+_ROUTINE_BOOLS = ("enabled", "made_for_kids", "enable_dvr", "auto_stop")
 
 
 def _job(row) -> dict | None:
@@ -99,6 +113,26 @@ def _job(row) -> dict | None:
     return d
 
 
+def _routine(row) -> dict | None:
+    if row is None:
+        return None
+    d = dict(row)
+    for k in _ROUTINE_BOOLS:
+        d[k] = bool(d[k])
+    d["weekdays"] = [int(x) for x in d["weekdays"].split(",") if x != ""]
+    return d
+
+
+def _routine_values(fields: dict) -> dict:
+    out = dict(fields)
+    for k in _ROUTINE_BOOLS:
+        if k in out:
+            out[k] = int(bool(out[k]))
+    if "weekdays" in out:
+        out["weekdays"] = ",".join(str(int(d)) for d in sorted(set(out["weekdays"])))
+    return out
+
+
 class Store:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -107,6 +141,11 @@ class Store:
         self._lock = threading.Lock()
         with self._lock:
             self._conn.executescript(SCHEMA)
+            # Criação interrompida (app fechado no meio): não tenta de novo para não duplicar
+            # uma transmissão que talvez já exista no YouTube.
+            self._conn.execute(
+                "UPDATE routine_runs SET state = 'failed', message = ? WHERE state = 'creating'",
+                (tr("Criação interrompida (o app foi fechado); confira no YouTube"),))
             self._conn.commit()
 
     def _write(self, sql: str, params=()) -> int:
@@ -169,8 +208,11 @@ class Store:
             params.append(expected_state)
         return self._update(sql, params) > 0
 
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     def cancel_pending_jobs(self, job_ids: list[int], message: str) -> int:
         """Cancela os agendamentos que ainda não começaram (estado pending)."""
         if not job_ids:
@@ -228,6 +270,7 @@ class Store:
         with self._lock:
             n = self._conn.execute("DELETE FROM routines WHERE id = ?", (routine_id,)).rowcount
             self._conn.execute("DELETE FROM routine_runs WHERE routine_id = ?", (routine_id,))
+<<<<<<< HEAD
             self._conn.execute("DELETE FROM routine_thumbs WHERE routine_id = ?", (routine_id,))
             self._conn.commit()
         return n > 0
@@ -256,6 +299,11 @@ class Store:
             out.setdefault(rid, []).append(slot)
         return out
 
+=======
+            self._conn.commit()
+        return n > 0
+
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     def reserve_run(self, routine_id: int, occurrence_at: str) -> tuple[int, int] | None:
         """Reserva uma ocorrência antes de criar a transmissão e pega o próximo número ({n}).
         Retorna (id da reserva, número) ou None se a ocorrência já foi tratada."""
@@ -309,7 +357,10 @@ class Store:
             out.setdefault(d["routine_id"], []).append(d)
         return out
 
+<<<<<<< HEAD
 >>>>>>> Stashed changes
+=======
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
     # -------------------------------------------------------------- events
     def log(self, job_id: int | None, level: str, message: str) -> None:
         self._write(
@@ -329,19 +380,25 @@ class Store:
         with self._lock:
             jobs = self._conn.execute(q, (cutoff, *ACTIVE_STATES)).rowcount
             events = self._conn.execute("DELETE FROM events WHERE ts < ?", (cutoff,)).rowcount
+            self._conn.execute("DELETE FROM routine_runs WHERE occurrence_at < ?", (cutoff,))
             self._conn.commit()
         return jobs, events
 
     def clear_all(self) -> None:
-        """Apaga todos os agendamentos e o log (usado ao desconectar a conta)."""
+        """Apaga agendamentos, rotinas e o log (usado ao desconectar a conta)."""
         with self._lock:
             self._conn.execute("DELETE FROM jobs")
+<<<<<<< HEAD
 <<<<<<< Updated upstream
 =======
             self._conn.execute("DELETE FROM routines")
             self._conn.execute("DELETE FROM routine_runs")
             self._conn.execute("DELETE FROM routine_thumbs")
 >>>>>>> Stashed changes
+=======
+            self._conn.execute("DELETE FROM routines")
+            self._conn.execute("DELETE FROM routine_runs")
+>>>>>>> 2d35db308b681e70dbed01c30ee6608d623e0e98
             self._conn.execute("DELETE FROM events")
             self._conn.commit()
             self._conn.execute("VACUUM")  # não deixa os dados apagados nas páginas livres do arquivo
