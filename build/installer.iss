@@ -1,5 +1,5 @@
 ; Instalador do Stream Scheduler (Inno Setup 6)
-; Compilado por build\build.ps1 — espera o app em dist\StreamScheduler\
+; Compilado por build/build.py — espera o app em dist\StreamScheduler\
 
 #define AppName "Stream Scheduler"
 #ifndef AppVersion

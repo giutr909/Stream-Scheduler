@@ -22,9 +22,8 @@ Checklist para os mantenedores.
 
 ## 3. Gerar
 
-```powershell
-powershell -ExecutionPolicy Bypass -File build\build.ps1
-Get-FileHash dist\StreamScheduler-Setup-x.y.z.exe -Algorithm SHA256
+```sh
+python build/build.py
 ```
 
 - [ ] O build passou no `pip-audit`.
@@ -33,7 +32,7 @@ Get-FileHash dist\StreamScheduler-Setup-x.y.z.exe -Algorithm SHA256
 
 ## 4. Publicar
 
-```powershell
+```sh
 git commit -am "Versão x.y.z"
 git tag -a vx.y.z -m "Versão x.y.z"
 git push origin main --follow-tags

@@ -17,14 +17,13 @@ ambiente.
 
 Requer Windows 10/11 e Python 3.11+.
 
-```powershell
+```sh
 git clone https://github.com/giutr909/Stream-Scheduler.git
 cd Stream-Scheduler
 git config core.hooksPath .githooks
 python -m venv .venv
-.\.venv\Scripts\pip install -r requirements.txt
-$env:STREAM_SCHEDULER_DATA = "$PWD\data-dev"   # opcional: pasta de dados separada
-.\.venv\Scripts\python run.py
+.venv/Scripts/pip install -r requirements.txt
+.venv/Scripts/python run.py
 ```
 
 Para testar com a API de verdade, crie a sua própria credencial no Google Cloud (passo a passo no

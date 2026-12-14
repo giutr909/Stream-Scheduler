@@ -78,7 +78,7 @@ para o modo `serve`.
 
 ### Cadeia de build
 
-- `build\build.ps1` roda o `pip-audit` no ambiente de build inteiro (inclusive o PyInstaller) e
+- `build/build.py` roda o `pip-audit` no ambiente de build inteiro (inclusive o PyInstaller) e
   interrompe o build se houver vulnerabilidade conhecida.
 - O hook `.githooks/commit-msg` recusa mensagens de commit que atribuam coautoria a ferramentas de IA.
   Para ativar num clone novo: `git config core.hooksPath .githooks`.

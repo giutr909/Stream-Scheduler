@@ -148,15 +148,15 @@ Detalhes técnicos de segurança e como reportar uma vulnerabilidade: [SECURITY.
 
 Requer Python 3.11+ no Windows.
 
-```powershell
+```sh
 git clone https://github.com/giutr909/Stream-Scheduler.git
 cd Stream-Scheduler
 git config core.hooksPath .githooks
 python -m venv .venv
-.\.venv\Scripts\pip install -r requirements.txt
-.\.venv\Scripts\python run.py              # app desktop (janela + bandeja)
-.\.venv\Scripts\python run.py serve        # modo navegador em http://127.0.0.1:8765
-.\.venv\Scripts\python run.py --minimized  # inicia só na bandeja
+.venv/Scripts/pip install -r requirements.txt
+.venv/Scripts/python run.py              # app desktop (janela + bandeja)
+.venv/Scripts/python run.py serve        # modo navegador em http://127.0.0.1:8765
+.venv/Scripts/python run.py --minimized  # inicia só na bandeja
 ```
 
 Rodando pelo código-fonte, os dados ficam em `data/` (fora do git). A variável
@@ -166,8 +166,8 @@ Rodando pelo código-fonte, os dados ficam em `data/` (fora do git). A variável
 
 Requer o Inno Setup 6 (`winget install JRSoftware.InnoSetup`).
 
-```powershell
-powershell -ExecutionPolicy Bypass -File build\build.ps1
+```sh
+python build/build.py
 ```
 
 O script instala as dependências, roda o `pip-audit` (o build para se houver vulnerabilidade
@@ -191,7 +191,8 @@ stream_scheduler/
   storage.py                   SQLite: agendamentos e log
   static/                      interface (index.html, app.js, app.css)
 build/
-  build.ps1                    gera o .exe e o instalador
+  build.py                     gera o .exe e o instalador (Windows)
+  linux/build_deb.py           gera o pacote .deb (Ubuntu/Debian)
   StreamScheduler.spec         configuração do PyInstaller
   installer.iss                script do Inno Setup
   collect_licenses.py          gera THIRD-PARTY-NOTICES.txt
