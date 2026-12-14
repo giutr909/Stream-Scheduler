@@ -303,13 +303,21 @@ Se você encerrar a transmissão fora do app (pelo YouTube Studio, por exemplo),
 
 Use uma rotina quando a mesma transmissão se repete toda semana: um culto de domingo, uma live às terças e quintas, uma aula de segunda a sexta. Você configura uma vez e o app cria cada transmissão no YouTube, com o título certo, e coloca no ar no horário.
 
-![Tela Rotinas com três rotinas: dias da semana, horário, chave, próxima transmissão com o título gerado e últimas datas criadas](images/08-rotinas.png)
+![Tela Rotinas com três rotinas: dias da semana, horário, chave, próxima transmissão com o título gerado, miniaturas, últimas datas criadas e os botões Recriar, Editar e Excluir](images/08-rotinas.png)
+
+Cada rotina da lista mostra:
+
+- os dias, o horário, a chave (com o sinal do encoder) e a privacidade;
+- **Próxima:** a data da próxima transmissão e o título que ela vai ter;
+- a antecedência, se encerra sozinha, o tempo de espera e, com 🖼, as miniaturas cadastradas ("todos os dias" e os dias que têm imagem própria);
+- **Últimas:** as datas já criadas;
+- à direita: a chave para **pausar ou ativar**, **↻ Recriar**, **Editar** e a lixeira para **excluir**.
 
 ### Criar uma rotina
 
 Clique em **Rotinas** no menu e depois em **+ Nova rotina**.
 
-![Formulário de nova rotina com dias da semana, horários, modelo de título com marcadores e a pré-visualização das próximas transmissões](images/09-nova-rotina.png)
+![Formulário de nova rotina com dias da semana, horários, modelo de título com marcadores, a pré-visualização das próximas transmissões e as miniaturas de todos os dias e da quarta-feira](images/09-nova-rotina.png)
 
 1. **Nome da rotina**: só para você identificar a rotina no app (não vai para o YouTube).
 2. **Dias da semana**: clique nos dias para marcar ou desmarcar. Os atalhos **Segunda a sexta**, **Fins de semana** e **Todos os dias** marcam vários de uma vez.
@@ -345,7 +353,7 @@ Exemplo: o modelo `Culto de Quarta #{n} · {data} às {hora}` gera "Culto de Qua
 
 Os marcadores também funcionam em inglês (`{date}`, `{time}`, `{end}`, `{weekday}`, `{day}`, `{month}`, `{month_name}`, `{year}`) e em espanhol (`{fecha}`, `{fin}`, `{nombre_mes}`, `{año}`), em qualquer idioma do app. Os nomes de dias e meses saem no idioma escolhido em Configurações. Um texto entre chaves que não seja marcador fica como está. O YouTube não aceita os sinais `<` e `>`; o app os troca por `‹` e `›`. Títulos com mais de 100 caracteres são cortados.
 
-### Pausar, editar e excluir
+### Pausar, recriar, editar e excluir
 
 - **Pausar** (chave à direita da rotina): a rotina para de criar transmissões, e o início automático das transmissões que ela já criou é cancelado. As transmissões continuam no YouTube. Ao **reativar**, o início automático das transmissões futuras volta.
 - **Editar**: as mudanças valem para as próximas transmissões que a rotina criar. As que já foram criadas não mudam; edite-as em **Transmissões**, se precisar.

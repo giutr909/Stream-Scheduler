@@ -92,11 +92,11 @@ hardware…); o app só cuida da agenda e das transições da transmissão no Yo
 
 ![Tela de chaves de transmissão exibindo SINAL ON/OFF, saúde do sinal, servidor e chave mascarada com botão copiar](docs/images/05-chaves-sinal.png)
 
-### Rotinas: transmissões recorrentes com título automático
+### Rotinas: transmissões recorrentes com título e miniatura automáticos
 
-![Tela de rotinas com dias da semana, horário, próxima transmissão e título gerado, e chave com sinal](docs/images/08-rotinas.png)
+![Tela de rotinas com dias da semana, horário, chave com sinal, próxima transmissão com o título gerado, miniaturas da rotina e os botões Recriar, Editar e Excluir](docs/images/08-rotinas.png)
 
-![Formulário de nova rotina com dias da semana, horário, modelo de título com marcadores e pré-visualização das próximas transmissões](docs/images/09-nova-rotina.png)
+![Formulário de nova rotina com dias da semana, horário, modelo de título com marcadores, pré-visualização das próximas transmissões e miniaturas para todos os dias e para a quarta-feira](docs/images/09-nova-rotina.png)
 
 ### Fila de agendamentos automáticos
 

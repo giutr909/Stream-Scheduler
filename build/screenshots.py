@@ -250,7 +250,7 @@ def _seed_routines(store) -> None:
         name="Culto de Domingo", weekdays=[6], start_time="19:00", end_time="20:30",
         title_template="Culto de Domingo · {data} às {hora}", description_template="Culto ao vivo — {dia_semana}, {data}.",
         privacy="public", stream_id="stream-obs", auto_stop=True, wait_minutes=15, ahead_hours=48, next_number=58)
-    store.add_routine(
+    live = store.add_routine(
         name="Live Semanal", weekdays=[1, 3], start_time="20:00", end_time="21:30",
         title_template="Live Semanal #{n} — {dia_semana}, {dia}/{mes}", privacy="public", stream_id="stream-obs",
         auto_stop=True, wait_minutes=10, ahead_hours=24, next_number=43)
@@ -262,6 +262,10 @@ def _seed_routines(store) -> None:
 
     store.set_routine_thumb(culto["id"], "all", *prepare_thumbnail(
         thumbnail("Culto de Domingo", "Ao vivo", (220, 60, 60))))
+    store.set_routine_thumb(live["id"], "all", *prepare_thumbnail(
+        thumbnail("Live Semanal", "Bastidores", (59, 130, 246))))
+    store.set_routine_thumb(live["id"], "3", *prepare_thumbnail(  # quinta-feira com capa própria
+        thumbnail("Live de Quinta", "Perguntas do chat", (245, 158, 11))))
     for weeks, state in ((3, "created"), (2, "created"), (1, "created")):
         when = to_iso(utcnow() - timedelta(weeks=weeks))
         run_id, _ = store.reserve_run(culto["id"], when)
