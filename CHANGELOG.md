@@ -40,6 +40,9 @@ próprios.
   do sistema (Segoe UI no Windows, outra no Linux). Licença em `THIRD-PARTY-NOTICES.txt`.
 - **Sem emojis**: os ícones da interface são SVG desenhados no próprio app, iguais em qualquer
   sistema.
+- **Monitor de sinal gasta menos cota**: confere a cada 60 s em vez de 20 s; continua a cada 20 s na
+  tela Chaves, no editor de transmissão e quando uma live começa em até 5 minutos. Com a janela
+  aberta o dia todo, o consumo cai de cerca de 4.300 para cerca de 1.500 unidades por dia.
 - Prints da documentação refeitos.
 
 ## [1.3.0] - 2026-12-14

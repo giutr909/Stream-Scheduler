@@ -316,8 +316,10 @@ function sigHtml(streamId) {
   return `<span class="sig ${sig.cls}" data-sig="${esc(streamId)}">${sig.text}</span>`;
 }
 
+let signalTriedAt = 0; // última consulta ao YouTube (com ou sem sucesso), em ms
 async function refreshSignal(manual = false) {
   if (!state.auth?.authenticated) return;
+  signalTriedAt = Date.now();
   try {
     state.streams = await api("/streams");
     state.streamsAt = officialNow();
@@ -348,9 +350,29 @@ function updateSignalUI() {
 }
 $("#signal-badge").addEventListener("click", () => state.auth?.authenticated && showView("streams"));
 
-// Verifica o sinal a cada 20 s (1 unidade de cota por consulta) com a janela visível.
-setInterval(() => { if (!document.hidden) refreshSignal(); }, 20000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshSignal(); });
+// Sinal do encoder: 1 unidade de cota por consulta, só com a janela visível.
+// A cada 20 s quando importa (tela Chaves, editor ou uma live começando); senão a cada 60 s.
+const SIGNAL_FAST_MS = 20000, SIGNAL_SLOW_MS = 60000, SIGNAL_SOON_MS = 5 * 60000;
+function signalUrgent() {
+  if (["streams", "editor"].includes(currentView())) return true;
+  const now = officialNow().getTime();
+  return state.jobs.some((j) => j.state === "starting"
+    || (j.state === "pending" && new Date(j.start_at).getTime() - now <= SIGNAL_SOON_MS));
+}
+let jobsPeekAt = 0;
+setInterval(() => {
+  if (document.hidden || !state.auth?.authenticated) return;
+  // Agendamentos vêm do banco local (sem cota): mantém state.jobs atual para saber se há live começando.
+  if (Date.now() - jobsPeekAt >= SIGNAL_SLOW_MS && currentView() !== "jobs") {
+    jobsPeekAt = Date.now();
+    api("/jobs").then((l) => { state.jobs = l; }).catch(() => {});
+  }
+  if (Date.now() - signalTriedAt >= (signalUrgent() ? SIGNAL_FAST_MS : SIGNAL_SLOW_MS) - 1000) refreshSignal();
+}, 5000);
+// Ao voltar para a janela, confere só se a última consulta já passou de 20 s.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && Date.now() - signalTriedAt >= SIGNAL_FAST_MS) refreshSignal();
+});
 
 // =====================================================================
 // Transmissões

@@ -53,7 +53,8 @@ hardware…); o app só cuida da agenda e das transições da transmissão no Yo
   Não precisa de administrador.
 - **Agendar digitando data e hora** (com atalhos de horário e duração) **ou pelo calendário**:
   calendário mensal com todas as transmissões e mini calendário no formulário.
-- **Sinal do encoder ON/OFF** em tempo real (a cada 20 s): no topo, em cada transmissão e em cada
+- **Sinal do encoder ON/OFF** (a cada 20 s na tela Chaves, no editor ou com uma live começando;
+  a cada 60 s no resto do tempo): no topo, em cada transmissão e em cada
   chave, com a saúde do sinal.
 - **Chaves de transmissão**: detectar, criar (RTMP/HLS/DASH), apagar e escolher. Mostra o servidor
   e a chave com botão de copiar, e quais transmissões usam cada chave.
@@ -204,7 +205,8 @@ do app. Os horários são do fuso configurado no computador.
 
 - **Cota da API**: 10.000 unidades/dia por projeto do Google Cloud. Uma consulta de lista custa 1
   unidade; criar, editar, vincular, transicionar, excluir ou enviar miniatura custa 50. O monitor de
-  sinal gasta 1 unidade a cada 20 s, só com a janela visível. Cada transmissão criada por uma rotina
+  sinal gasta 1 unidade por consulta, só com a janela visível: a cada 60 s normalmente (60/h) e a
+  cada 20 s na tela Chaves, no editor ou quando uma live começa em até 5 min. Cada transmissão criada por uma rotina
   custa cerca de 100 unidades (criar + vincular a chave), ou 150 com miniatura, mais 51 por
   playlist (conferir + adicionar). Para proteger a cota, o app cria no máximo
   5 transmissões por minuto, espera cada vez mais entre tentativas que falharam (10 min a 6 h) e

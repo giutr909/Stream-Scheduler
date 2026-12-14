@@ -142,7 +142,7 @@ Abra **Chaves e sinal** no menu. O app detecta todas as chaves da sua conta e mo
 | SINAL OFF (cinza) | Nenhum vídeo chegando nesta chave |
 | ERRO NA CHAVE (amarelo) | O YouTube informou um erro na chave |
 
-O app confere o sinal a cada 20 segundos enquanto a janela está visível. Para conferir na hora, clique em **Detectar**. O YouTube pode levar alguns segundos para perceber que o encoder começou ou parou.
+O app confere o sinal enquanto a janela está visível: a cada 20 segundos na tela **Chaves**, no editor de transmissão e quando uma live começa em até 5 minutos; no resto do tempo, a cada 60 segundos. Para conferir na hora, clique em **Detectar**. O YouTube pode levar alguns segundos para perceber que o encoder começou ou parou.
 
 ### Configurar o encoder
 
@@ -447,7 +447,7 @@ Para investigar outros problemas, abra o **Log** no menu: ele registra cada pass
 | Pôr uma transmissão numa playlist (conferir + adicionar) | 51 unidades |
 | Atualizar uma transmissão já criada ao editar a rotina | cerca de 51 unidades (mais 50 por chave trocada e 50 por miniatura) |
 
-O monitor de sinal gasta 1 unidade a cada 20 segundos, só com a janela visível. Enquanto espera o encoder no horário de início, o agendador gasta 2 unidades a cada 15 segundos. Se a cota acabar, ela renova à meia-noite do horário do Pacífico (EUA). Conferir as rotinas não gasta cota: só a criação de cada transmissão. Para não esgotar a cota, o app cria no máximo 5 transmissões por minuto e, se o YouTube avisar que a cota acabou, pausa as rotinas por 1 hora. Você pode ter até 50 rotinas.
+O monitor de sinal gasta 1 unidade por consulta, só com a janela visível: a cada 60 segundos normalmente e a cada 20 segundos na tela **Chaves**, no editor ou quando uma live está para começar. Enquanto espera o encoder no horário de início, o agendador gasta 2 unidades a cada 15 segundos. Se a cota acabar, ela renova à meia-noite do horário do Pacífico (EUA). Conferir as rotinas não gasta cota: só a criação de cada transmissão. Para não esgotar a cota, o app cria no máximo 5 transmissões por minuto e, se o YouTube avisar que a cota acabou, pausa as rotinas por 1 hora. Você pode ter até 50 rotinas.
 
 **Login expira em 7 dias:** enquanto a credencial estiver em modo de teste no Google Cloud, o Google desconecta a conta a cada 7 dias e os agendamentos param. Para evitar, publique o app: no Google Cloud, abra **APIs e serviços → Tela de consentimento OAuth** e clique em **Publicar app**. Como só você usa a credencial, não é preciso passar pela verificação do Google; o aviso "app não verificado" continua aparecendo no login.
 
