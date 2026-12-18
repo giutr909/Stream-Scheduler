@@ -1,5 +1,8 @@
 """App desktop: janela nativa (WebView2) + ícone na bandeja + servidor local.
 
+Sem .NET Framework 4.6.2+ ou WebView2 (Windows 8.1 / Server 2012 sem os componentes) o app avisa o
+que falta, em vez de abrir uma janela quebrada (o pywebview cairia no Internet Explorer).
+
 Fechar a janela só a esconde: o agendador continua rodando na bandeja.
 Para sair de verdade use "Sair" no menu do ícone da bandeja.
 """
@@ -177,36 +180,23 @@ def main(start_minimized: bool = False) -> None:
     # O token vai no fragmento (#): fica só na janela, nunca é enviado em requisições nem registrado.
     url = f"http://127.0.0.1:{port}/#k={API_TOKEN}"
 
-    import webview
-
     from . import web
 
-    webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
-    width, height, min_size = _window_geometry(webview)
-    window = webview.create_window(
-        f"{config.APP_NAME} {config.APP_VERSION}", url,
-        width=width, height=height, min_size=min_size, hidden=start_minimized, background_color="#0e1014",
-    )
-    state = {"quitting": False, "notified": False, "tray_active": False}
+    state = {"quitting": False, "notified": False, "tray_active": False, "failed": None}
+    window = None
     icon = None
 
-    def show_window(*_):
-        window.show()
-        window.restore()
+    problem = _native_window_problem()
+    if problem:
+        log.error("Janela do app indisponível: %s", problem)
+        _shutdown(None, server, server_thread)
+        _error_box(_window_error_message(problem))
+        return
 
-    def on_closing():
-        if state["quitting"] or not state["tray_active"]:
-            return True
-        window.hide()
-        if not state["notified"]:
-            state["notified"] = True
-            if icon is not None:
-                try:
-                    icon.notify(tr("O agendador continua rodando aqui na bandeja. "
-                                   "Para fechar de vez, clique com o botão direito em Sair."), config.APP_NAME)
-                except Exception:  # noqa: BLE001
-                    pass
-        return False
+    def show_window(*_):
+        if window is not None:
+            window.show()
+            window.restore()
 
     def quit_app(*_):
         state["quitting"] = True
@@ -215,11 +205,170 @@ def main(start_minimized: bool = False) -> None:
                 icon.stop()
             except Exception:  # noqa: BLE001
                 pass
-        window.destroy()
+        if window is not None:
+            try:
+                window.destroy()
+            except Exception:  # noqa: BLE001
+                pass
 
     web.show_window_callback = show_window
+    icon = _start_tray(show_window, quit_app)
+    state["tray_active"] = icon is not None
+
+    import webview
+
+    webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+    width, height, min_size = _window_geometry(webview)
+    window = webview.create_window(
+        f"{config.APP_NAME} {config.APP_VERSION}", url,
+        width=width, height=height, min_size=min_size,
+        hidden=start_minimized and state["tray_active"], background_color="#0e1014",
+    )
+
+    def on_closing():
+        if state["quitting"] or state["failed"] or not state["tray_active"]:
+            return True
+        window.hide()
+        if not state["notified"]:
+            state["notified"] = True
+            _notify(icon, tr("O agendador continua rodando aqui na bandeja. "
+                             "Para fechar de vez, clique com o botão direito em Sair."))
+        return False
+
+    def on_webview2_failure(reason: str):
+        if state["failed"] or state["quitting"]:
+            return
+        state["failed"] = reason
+        try:
+            window.destroy()
+        except Exception:  # noqa: BLE001
+            log.debug("Falha ao fechar a janela", exc_info=True)
+
     window.events.closing += on_closing
 
+    # O pywebview só registra no log a falha de inicialização do WebView2 (a janela ficaria em branco).
+    watcher = _WebView2FailureWatcher(on_webview2_failure)
+    pywebview_log = logging.getLogger("pywebview")
+    pywebview_log.addHandler(watcher)
+    start_kwargs: dict = {"private_mode": False, "storage_path": str(config.DATA_DIR / "webview")}
+    if sys.platform != "win32":
+        start_kwargs["icon"] = str(config.ICON_PATH)
+    try:
+        webview.start(**start_kwargs)
+    except Exception as e:  # noqa: BLE001
+        log.exception("A janela do app falhou")
+        state["failed"] = state["failed"] or str(e)
+    finally:
+        pywebview_log.removeHandler(watcher)
+
+    # Janela destruída ou "Sair" na bandeja: encerra o servidor e o agendador.
+    _shutdown(icon, server, server_thread)
+    if state["failed"]:
+        _error_box(_window_error_message(state["failed"]))
+
+
+def _shutdown(icon, server, server_thread) -> None:
+    if icon is not None:
+        try:
+            icon.stop()
+        except Exception:  # noqa: BLE001
+            pass
+    server.should_exit = True
+    server_thread.join(timeout=10)
+    try:
+        config.INSTANCE_PATH.unlink()
+    except OSError:
+        pass
+
+
+def _window_error_message(reason: str) -> str:
+    if sys.platform != "win32":
+        return tr("Não foi possível iniciar o {app}:\n{error}\n\nLog: {log}", app=config.APP_NAME, error=reason,
+                  log=config.LOG_PATH)
+    return tr("A janela do {app} não pôde ser aberta:\n{reason}\n\n"
+              "Instale o .NET Framework 4.8 e o Microsoft Edge WebView2 Runtime (o instalador do app "
+              "faz isso automaticamente) e abra o app de novo.\n\nLog: {log}",
+              app=config.APP_NAME, reason=reason, log=config.LOG_PATH)
+
+
+def _native_window_problem() -> str | None:
+    """Motivo para a janela do app não poder abrir, ou None se ela deve funcionar.
+
+    No Windows o pywebview precisa do .NET Framework 4.6.2+ e do WebView2; sem eles ele cairia no
+    MSHTML (Internet Explorer), que não roda a interface. Nesse caso o app avisa o que falta.
+    """
+    if sys.platform != "win32":
+        return None
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full") as k:
+            release = int(winreg.QueryValueEx(k, "Release")[0])
+    except (OSError, ValueError):
+        return tr(".NET Framework 4.6.2 ou mais novo não encontrado")
+    if release < 394802:  # .NET Framework 4.6.2 (mesmo limite do pywebview)
+        return tr(".NET Framework 4.6.2 ou mais novo não encontrado")
+    version = _webview2_version()
+    if version is None:
+        return tr("Microsoft Edge WebView2 Runtime não encontrado")
+    if version[0] < 110:
+        # Windows 8.1 / Server 2012 R2 param no WebView2 109 (sem correções de segurança desde 2023).
+        log.warning("WebView2 %s: versão congelada deste Windows; a interface só carrega conteúdo local",
+                    ".".join(map(str, version)))
+    return None
+
+
+_WEBVIEW2_CLIENTS = (
+    "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",  # Runtime
+    "{2CD8A007-E189-409D-A2C8-9AF4EF3C72AA}",  # Beta
+    "{0D50BFEC-CD6A-4F9A-964C-C7416E3ACB10}",  # Dev
+    "{65C35B14-6C1D-4122-AC46-7148CC9D6497}",  # Canary
+)
+
+
+def _webview2_version() -> tuple[int, ...] | None:
+    """Maior versão instalada do WebView2 (>= 86, a mínima do pywebview), ou None."""
+    import platform
+    import winreg
+
+    hklm_path = "Microsoft" if platform.machine().lower() == "x86" else "WOW6432Node\\Microsoft"
+    best: tuple[int, ...] | None = None
+    for guid in _WEBVIEW2_CLIENTS:
+        for root, base in ((winreg.HKEY_CURRENT_USER, "Microsoft"), (winreg.HKEY_LOCAL_MACHINE, hklm_path)):
+            try:
+                with winreg.OpenKey(root, f"SOFTWARE\\{base}\\EdgeUpdate\\Clients\\{guid}") as k:
+                    pv = str(winreg.QueryValueEx(k, "pv")[0])
+                version = tuple(int(x) for x in pv.split("."))
+            except (OSError, ValueError):
+                continue
+            if version and version[0] >= 86 and (best is None or version > best):
+                best = version
+    return best
+
+
+class _WebView2FailureWatcher(logging.Handler):
+    """Detecta a falha de inicialização do WebView2, que o pywebview só registra no log (janela em branco)."""
+
+    def __init__(self, on_failure):
+        super().__init__(logging.ERROR)
+        self.on_failure = on_failure
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if "WebView2 initialization failed" in record.getMessage():
+            threading.Thread(target=self.on_failure, args=("falha ao iniciar o WebView2",), daemon=True).start()
+
+
+def _notify(icon, message: str) -> None:
+    if icon is None:
+        return
+    try:
+        icon.notify(message, config.APP_NAME)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def _start_tray(show_window, quit_app):
+    """Ícone na bandeja (Abrir / Sair). Devolve o ícone ou None se a bandeja não estiver disponível."""
     try:
         import pystray
         from PIL import Image
@@ -242,27 +391,7 @@ def main(start_minimized: bool = False) -> None:
                 threading.Thread(target=icon.run, name="tray", daemon=True).start()
         else:
             threading.Thread(target=icon.run, name="tray", daemon=True).start()
-        state["tray_active"] = True
+        return icon
     except Exception:  # noqa: BLE001
         log.warning("Ícone na bandeja indisponível; fechar a janela encerrará o app", exc_info=True)
-        icon = None
-        if start_minimized:
-            window.show()
-
-    start_kwargs: dict = {"private_mode": False, "storage_path": str(config.DATA_DIR / "webview")}
-    if sys.platform != "win32":
-        start_kwargs["icon"] = str(config.ICON_PATH)
-    webview.start(**start_kwargs)
-
-    # Janela destruída: encerra o servidor e o agendador.
-    if icon is not None:
-        try:
-            icon.stop()
-        except Exception:  # noqa: BLE001
-            pass
-    server.should_exit = True
-    server_thread.join(timeout=10)
-    try:
-        config.INSTANCE_PATH.unlink()
-    except OSError:
-        pass
+        return None

@@ -1,6 +1,6 @@
 # Manual do Stream Scheduler
 
-Versão 1.4.1 · atualizado em 14/12/2026
+Versão 1.4.2 · atualizado em 18/12/2026
 
 ## Sumário
 
@@ -40,14 +40,14 @@ O Stream Scheduler é um app para Windows que agenda, inicia e encerra transmiss
 
 **Você precisa de:**
 
-- Windows 10 ou 11, 64 bits.
+- Windows 10 ou 11, 64 bits. Para Windows 8.1, Server 2012, 2012 R2 ou 2016 (64 bits), use o instalador `-legacy` (veja abaixo).
 - Conexão com a internet.
 - Uma conta Google dona de um canal do YouTube com a transmissão ao vivo habilitada. Na primeira ativação, o YouTube pode levar até 24 horas para liberar.
 - Um encoder (OBS, vMix etc.) para enviar o vídeo.
 
 **Para instalar:**
 
-1. Dê dois cliques em `StreamScheduler-Setup-1.4.1.exe`. Não é preciso ser administrador.
+1. Dê dois cliques em `StreamScheduler-Setup-1.4.2.exe`. Não é preciso ser administrador.
 2. Se aparecer a tela azul "O Windows protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**. O aviso aparece porque o instalador não tem assinatura digital.
 3. Escolha o idioma da instalação: português (Brasil), inglês ou espanhol. Ele também será o idioma do app (dá para trocar depois em **Configurações → Idioma**).
 4. Aceite a licença (GNU GPL v3) e leia os **Termos de Uso**. Eles explicam que você é o responsável pelos dados que trata com o app (LGPD) e que os dados enviados ao YouTube ficam sob a responsabilidade do Google.
@@ -57,6 +57,8 @@ O Stream Scheduler é um app para Windows que agenda, inicia e encerra transmiss
 6. Clique em **Instalar** e, no fim, deixe marcado **Abrir o Stream Scheduler agora**.
 
 O app usa o Microsoft Edge WebView2, que já vem no Windows 11. Se ele estiver faltando, o instalador avisa e oferece a página de download.
+
+**Windows 8.1 / Server 2012 / 2012 R2 / 2016:** instale `StreamScheduler-Setup-1.4.2-legacy.exe`. Ele tem as mesmas funções e a mesma janela. Se faltar o .NET Framework 4.6.2 (ou mais novo) ou o WebView2, o instalador instala os dois (é preciso internet; o .NET pede administrador e pode exigir reiniciar o computador). O Windows 8 sem o .1 não é suportado.
 
 ## Primeira configuração
 

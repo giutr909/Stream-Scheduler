@@ -7,6 +7,31 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [1.4.2] - 2026-12-18
+
+Suporte a Windows 8.1 / Server 2012 / 2012 R2 / 2016 com um instalador próprio (`-legacy`).
+
+### Adicionado
+
+- **Build para Windows 8.1 / Server 2012 / 2012 R2 / 2016** (`python build/build.py --legacy`,
+  instalador `StreamScheduler-Setup-<versão>-legacy.exe`, `MinVersion=6.2`), com as mesmas funções,
+  interface e proteções. Ele usa um ambiente próprio com o Python 3.12 mais recente e a UCRT
+  redistribuível do Windows SDK embutida. Também confere automaticamente se algum binário importa
+  funções exclusivas do Windows 8.1/10 (`build/legacy/check_win8_compat.py`). Se faltar o .NET
+  Framework 4.6.2+ ou o WebView2, o instalador instala os dois com os instaladores oficiais embutidos
+  (Evergreen Bootstrapper do WebView2 e instalador web do .NET 4.8). O build confere a assinatura
+  Authenticode da Microsoft de cada um. A tarefa vem marcada por padrão e também roda em instalação
+  silenciosa. O Windows 8 (sem o .1), que não aceita esses componentes, é recusado pelo instalador.
+- **Aviso claro quando a janela não pode abrir**: sem .NET Framework 4.6.2+ ou WebView2, ou se o
+  WebView2 falhar ao iniciar, o app mostra o que falta, em vez de abrir uma janela em branco ou cair
+  no Internet Explorer.
+
+### Documentação
+
+- README, manual, `SECURITY.md` (build legacy, exceção do UAC para o .NET 4.8, limites do WebView2
+  109), `PRIVACY.md` (downloads da Microsoft feitos pelo instalador legacy) e `docs/RELEASING.md`
+  atualizados para o instalador `-legacy`.
+
 ## [1.4.1] - 2026-12-14
 
 Atualização de segurança: endurecimento do relógio oficial, permissões locais, modo `serve`,
@@ -170,7 +195,8 @@ Primeira versão pública.
 - Token OAuth cifrado com DPAPI e revogado no Google ao desconectar.
 - `pip-audit` obrigatório no build.
 
-[Não lançado]: https://github.com/giutr909/Stream-Scheduler/compare/v1.4.1...HEAD
+[Não lançado]: https://github.com/giutr909/Stream-Scheduler/compare/v1.4.2...HEAD
+[1.4.2]: https://github.com/giutr909/Stream-Scheduler/compare/v1.4.1...v1.4.2
 [1.4.1]: https://github.com/giutr909/Stream-Scheduler/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/giutr909/Stream-Scheduler/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/giutr909/Stream-Scheduler/compare/v1.2.0...v1.3.0

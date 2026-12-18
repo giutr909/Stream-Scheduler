@@ -28,6 +28,20 @@ a = Analysis(
 # O hook do googleapiclient coleta todos os ~600 documentos de descoberta: fica só o do YouTube.
 a.datas = [d for d in a.datas
            if "discovery_cache/documents/" not in d[0].replace("\\", "/") or d[0].endswith("youtube.v3.json")]
+
+# Build legacy (Windows 8.1 / Server 2012+, ver build/build.py --legacy): troca a UCRT coletada da
+# máquina de build pela redistribuível oficial do Windows SDK, feita para uso app-local no
+# Windows 7/8/8.1 (dispensa a KB2999226 instalada no sistema).
+UCRT_DIR = os.environ.get("STREAM_SCHEDULER_UCRT_DIR")
+if UCRT_DIR:
+    def _is_ucrt(name):
+        n = os.path.basename(name).lower()
+        return n == "ucrtbase.dll" or (n.startswith("api-ms-win-") and n.endswith(".dll") and "/" not in name.replace("\\", "/"))
+
+    a.binaries = [b for b in a.binaries if not _is_ucrt(b[0])]
+    for fname in sorted(os.listdir(UCRT_DIR)):
+        if fname.lower().endswith(".dll"):
+            a.binaries.append((fname, os.path.join(UCRT_DIR, fname), "BINARY"))
 pyz = PYZ(a.pure)
 
 exe = EXE(

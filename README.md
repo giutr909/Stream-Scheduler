@@ -111,7 +111,8 @@ hardware…); o app só cuida da agenda e das transições da transmissão no Yo
 ## Instalação
 
 **Requisitos:** Windows 10 ou 11 (64 bits), com o [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)
-(já vem no Windows 11), e um canal do YouTube com transmissão ao vivo habilitada (a primeira
+(já vem no Windows 11), ou Windows 8.1 / Server 2012 / 2012 R2 / 2016 com o instalador `-legacy`
+([veja abaixo](#windows-81--server-2012--2012-r2--2016)), e um canal do YouTube com transmissão ao vivo habilitada (a primeira
 ativação pode levar 24 h).
 
 1. Baixe `StreamScheduler-Setup-<versão>.exe` em [Releases](https://github.com/giutr909/Stream-Scheduler/releases/latest)
@@ -126,6 +127,20 @@ ativação pode levar 24 h).
 
 Miniaturas personalizadas exigem canal verificado (<https://www.youtube.com/verify>).
 O passo a passo completo, com cada tela, está no [manual](docs/MANUAL.md).
+
+### Windows 8.1 / Server 2012 / 2012 R2 / 2016
+
+Use `StreamScheduler-Setup-<versão>-legacy.exe`. Ele tem as mesmas funções, a mesma interface (janela
+própria do app) e as mesmas proteções do instalador normal, com o Python 3.12 mais recente e a UCRT
+embutida (não precisa da KB2999226).
+
+- A janela do app precisa do .NET Framework 4.6.2+ e do Microsoft Edge WebView2 Runtime. Se faltar
+  algum, o instalador mostra a tarefa **Instalar o que falta para a janela do app**, marcada por
+  padrão, e instala os componentes com os instaladores oficiais da Microsoft que vêm embutidos (é
+  preciso internet). O WebView2 é instalado pelo Evergreen Bootstrapper, que escolhe a versão certa
+  para o sistema (109 no 8.1/2012/2012 R2). O .NET 4.8 pede administrador (UAC) e pode exigir reiniciar.
+- O Windows 8 (sem o .1) não suporta esses componentes, e o instalador recusa a instalação.
+- Instalação silenciosa: `StreamScheduler-Setup-<versão>-legacy.exe /VERYSILENT /SUPPRESSMSGBOXES`.
 
 ### Linux (experimental)
 
@@ -318,7 +333,11 @@ nada além da própria janela consiga usá-lo:
 - Cada build (Windows e Linux `.deb`) verifica as bibliotecas usadas contra a base de
   vulnerabilidades conhecidas (`pip-audit`) e é **interrompido** se encontrar alguma; no `.deb`, a
   extração de pacotes também valida contra *Zip Slip*.
-- O instalador do Windows nunca abre o app nem links externos com privilégios de Administrador. Ele
+- O build `-legacy` usa o patch mais recente do Python 3.12, é interrompido se algum binário não
+  for compatível com o Windows 8.1 / Server 2012 e confere a assinatura digital da Microsoft dos
+  instaladores do WebView2 e do .NET que vão embutidos.
+- O instalador do Windows nunca abre o app nem links externos com privilégios de Administrador (o
+  `-legacy` só pede Administrador, pelo UAC, para instalar o .NET 4.8 quando ele falta). Ele
   ainda não tem assinatura digital: baixe só da página de
   [Releases](https://github.com/giutr909/Stream-Scheduler/releases/latest) e confira o SHA-256
   publicado lá (tanto do `.exe` quanto do `.deb`). No PowerShell:
@@ -332,6 +351,9 @@ Nenhum programa protege contra tudo. Fica com você:
   app. Mantenha o sistema e o antivírus atualizados.
 - **Computador compartilhado com o mesmo usuário:** quem usa o seu login do Windows ou do Linux
   também usa o app. Use contas separadas e senha na tela de bloqueio.
+- **Windows 8.1 / Server 2012 / 2012 R2:** o sistema e o WebView2 109 não recebem mais correções
+  de segurança da Microsoft. O app limita a janela ao conteúdo local, mas o ideal é migrar para um
+  Windows com suporte.
 - **Linux:** o login não é cifrado (só protegido por permissões). Em notebook ou PC compartilhado,
   ative a criptografia do disco ou da pasta pessoal.
 - **Chave copiada:** depois que você copia a chave para o OBS, ela fica na área de transferência
@@ -372,6 +394,13 @@ conhecida), empacota com o PyInstaller, junta `LICENSE`, `PRIVACY.md` e `THIRD-P
 e gera o instalador. Saída: `dist\StreamScheduler\StreamScheduler.exe` e
 `dist\StreamScheduler-Setup-<versão>.exe`. A versão vem de `APP_VERSION` em
 `stream_scheduler/config.py`. O passo a passo de uma release está em [docs/RELEASING.md](docs/RELEASING.md).
+
+Para Windows 8.1 / Server 2012 / 2012 R2 / 2016, use `python build/build.py --legacy`. Esse
+build cria um `.venv-legacy` com o Python 3.12 mais recente (via `uv`, ou passe
+`--python <python.exe>`) e roda o mesmo `pip-audit`. Ele troca a UCRT pela redistribuível do Windows
+SDK e reprova o build se algum binário importar funções que só existem no Windows 8.1 ou no 10
+(`build/legacy/check_win8_compat.py`). Saída: `dist\legacy\StreamScheduler\` e
+`dist\StreamScheduler-Setup-<versão>-legacy.exe`.
 
 ## Estrutura do projeto
 

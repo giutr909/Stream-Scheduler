@@ -94,6 +94,13 @@ para o modo `serve`.
 - CSP sem scripts inline, `nosniff`, `X-Frame-Options: DENY`, `no-referrer` e `no-store` na API.
 - Links externos abrem no navegador padrão, fora da janela do app.
 
+### Windows 8.1 / Server 2012 / 2012 R2
+
+Nesses sistemas o WebView2 mais novo disponível é o 109, que não recebe correções de segurança
+desde 2023, e o próprio Windows já está fora do suporte da Microsoft. Por isso a janela do app só
+carrega a interface local (`127.0.0.1`, com a CSP acima) e as miniaturas do YouTube, e os links
+externos abrem no navegador do sistema. O Server 2016 recebe o WebView2 atual.
+
 ### Rede e hora oficial
 
 - As APIs do Google são acessadas só por HTTPS, com certificado verificado.
@@ -123,6 +130,16 @@ para o modo `serve`.
   dependências do pacote e interrompem o build se houver vulnerabilidade conhecida (no `.deb`, o
   sdist travado é auditado antes da compilação e a extração de *wheels* valida contra *Zip Slip*).
 - No instalador Windows (`build/installer.iss`), ações pós-instalação e abertura de links usam o
-  usuário original (`runasoriginaluser` / `ShellExecAsOriginalUser`), nunca privilégios elevados.
+  usuário original (`runasoriginaluser` / `ShellExecAsOriginalUser`), nunca privilégios elevados. A
+  única exceção é a instalação do .NET Framework 4.8 pelo instalador legacy, que o próprio .NET exige
+  como administrador: ela pede confirmação pelo UAC e só acontece se o componente estiver faltando.
+- Build legacy (`build/build.py --legacy`, Windows 8.1 / Server 2012 / 2012 R2 / 2016):
+  - usa um ambiente separado com o patch mais recente do Python 3.12 e passa pelo mesmo `pip-audit`;
+  - troca a UCRT pela redistribuível oficial do Windows SDK;
+  - é interrompido se algum binário importar funções que não existem no Windows 8.1 / Server 2012
+    (`build/legacy/check_win8_compat.py`);
+  - baixa os instaladores embutidos (Evergreen Bootstrapper do WebView2 e instalador web do .NET 4.8)
+    de `go.microsoft.com` por HTTPS e é **interrompido** se a assinatura Authenticode de algum deles
+    não for válida e da Microsoft Corporation. O instalador só os executa se o componente faltar.
 - O hook `.githooks/commit-msg` recusa mensagens de commit que atribuam coautoria a ferramentas de IA.
   Para ativar num clone novo: `git config core.hooksPath .githooks`.
