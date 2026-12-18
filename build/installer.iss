@@ -6,6 +6,14 @@
   #define AppVersion "1.0.0"
 #endif
 #define AppExe "StreamScheduler.exe"
+; /DLegacy (build/build.py --legacy): Windows 8.1 / Server 2012 / 2012 R2 / 2016.
+#ifdef Legacy
+  #define SrcDir "..\dist\legacy\StreamScheduler"
+  #define Suffix "-legacy"
+#else
+  #define SrcDir "..\dist\StreamScheduler"
+  #define Suffix ""
+#endif
 
 [Setup]
 AppId={{6C1B7F4E-3A2D-4E8B-9F61-2D5C8A7E4B13}
@@ -25,7 +33,11 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=..\dist
-OutputBaseFilename=StreamScheduler-Setup-{#AppVersion}
+OutputBaseFilename=StreamScheduler-Setup-{#AppVersion}{#Suffix}
+#ifdef Legacy
+; Server 2012 (NT 6.2) em diante; o Windows 8 cliente é recusado em InitializeSetup.
+MinVersion=6.2
+#endif
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\{#AppExe}
 Compression=lzma2/max
@@ -70,14 +82,41 @@ en.NoWebView2=Microsoft Edge WebView2 Runtime was not found, and the app window 
 es.NoWebView2=No se encontró Microsoft Edge WebView2 Runtime, que la ventana de la app necesita.%n¿Quieres abrir la página de descarga ahora?
 ptbr.RemoveData=Remover também seus dados (login do YouTube, agendamentos, log e preferências)?
 en.RemoveData=Also remove your data (YouTube sign-in, schedules, log and preferences)?
+ptbr.Components=Componentes:
+en.Components=Components:
+es.Components=Componentes:
+ptbr.InstallDeps=Instalar o que falta para a janela do app: %1 (precisa de internet)
+en.InstallDeps=Install what the app window needs: %1 (requires internet)
+es.InstallDeps=Instalar lo que necesita la ventana de la app: %1 (requiere internet)
+ptbr.InstallingDotNet=Instalando o .NET Framework 4.8 (pode levar vários minutos)...
+en.InstallingDotNet=Installing .NET Framework 4.8 (this can take several minutes)...
+es.InstallingDotNet=Instalando .NET Framework 4.8 (puede tardar varios minutos)...
+ptbr.InstallingWebView2=Instalando o Microsoft Edge WebView2 Runtime...
+en.InstallingWebView2=Installing Microsoft Edge WebView2 Runtime...
+es.InstallingWebView2=Instalando Microsoft Edge WebView2 Runtime...
+ptbr.LegacyNoNative=Ainda faltam: %1.%n%nSem eles a janela do Stream Scheduler não abre. Deseja abrir a página de download agora?
+en.LegacyNoNative=Still missing: %1.%n%nWithout them the Stream Scheduler window cannot open. Do you want to open the download page now?
+es.LegacyNoNative=Todavía faltan: %1.%n%nSin ellos la ventana de Stream Scheduler no puede abrirse. ¿Desea abrir la página de descarga ahora?
+ptbr.Win8NoNative=O Windows 8 (sem o .1) não suporta o .NET Framework 4.6.2 nem o Microsoft Edge WebView2, necessários para o Stream Scheduler. Atualize para o Windows 8.1 (gratuito) e instale de novo.
+en.Win8NoNative=Windows 8 (not 8.1) does not support .NET Framework 4.6.2 or Microsoft Edge WebView2, which Stream Scheduler needs. Upgrade to Windows 8.1 (free) and install again.
+es.Win8NoNative=Windows 8 (sin el .1) no admite .NET Framework 4.6.2 ni Microsoft Edge WebView2, necesarios para Stream Scheduler. Actualice a Windows 8.1 (gratis) e instale de nuevo.
 es.RemoveData=¿Eliminar también tus datos (inicio de sesión de YouTube, programaciones, registro y preferencias)?
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; GroupDescription: "{cm:Shortcuts}"
 Name: "autostart"; Description: "{cm:AutoStart}"; GroupDescription: "{cm:Startup}"
+#ifdef Legacy
+; Só aparece se faltar .NET 4.6.2+ ou WebView2; marcada por padrão (em modo silencioso também).
+Name: "deps"; Description: "{cm:InstallDeps,{code:MissingList}}"; GroupDescription: "{cm:Components}"; Check: NeedsDeps
+#endif
 
 [Files]
-Source: "..\dist\StreamScheduler\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+#ifdef Legacy
+; Instaladores oficiais da Microsoft (assinatura conferida por build/build.py); extraídos só se usados.
+Source: "legacy\redist\MicrosoftEdgeWebview2Setup.exe"; Flags: dontcopy
+Source: "legacy\redist\ndp48-web.exe"; Flags: dontcopy
+#endif
+Source: "{#SrcDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
@@ -111,6 +150,113 @@ begin
   Result := Result and (V <> '') and (V <> '0.0.0.0');
 end;
 
+#ifdef Legacy
+var
+  RestartNeeded: Boolean;
+
+// Mesmo limite do pywebview: .NET Framework 4.6.2 (Release 394802).
+function DotNet462Installed(): Boolean;
+var R: Cardinal;
+begin
+  Result := RegQueryDWordValue(HKLM, 'SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full', 'Release', R) and (R >= 394802);
+end;
+
+// Windows 8 (6.2) cliente: não aceita .NET 4.6.2+ nem WebView2. Server 2012 (também 6.2) aceita.
+function IsWindows8Client(): Boolean;
+var V: TWindowsVersion;
+begin
+  GetWindowsVersionEx(V);
+  Result := (V.Major = 6) and (V.Minor = 2) and (V.ProductType = VER_NT_WORKSTATION);
+end;
+
+function MissingList(Param: String): String;
+begin
+  Result := '';
+  if not DotNet462Installed() then
+    Result := '.NET Framework 4.8';
+  if not WebView2Installed() then begin
+    if Result <> '' then
+      Result := Result + ', ';
+    Result := Result + 'Microsoft Edge WebView2 Runtime';
+  end;
+end;
+
+function NeedsDeps(): Boolean;
+begin
+  Result := MissingList('') <> '';
+end;
+
+procedure SetStatus(const Msg: String);
+begin
+  WizardForm.StatusLabel.Caption := Msg;
+  WizardForm.ProgressGauge.Style := npbstMarquee;
+end;
+
+// .NET 4.8 exige administrador: pede elevação (UAC) se o instalador estiver rodando sem ela.
+procedure InstallDotNet();
+var RC: Integer; Ok: Boolean; F: String;
+begin
+  SetStatus(CustomMessage('InstallingDotNet'));
+  ExtractTemporaryFile('ndp48-web.exe');
+  F := ExpandConstant('{tmp}\ndp48-web.exe');
+  if IsAdmin() then
+    Ok := Exec(F, '/q /norestart', '', SW_SHOW, ewWaitUntilTerminated, RC)
+  else
+    Ok := ShellExec('runas', F, '/q /norestart', '', SW_SHOW, ewWaitUntilTerminated, RC);
+  Log(Format('.NET Framework 4.8: iniciado=%d código=%d', [Ord(Ok), RC]));
+  if Ok and ((RC = 3010) or (RC = 1641)) then
+    RestartNeeded := True;
+end;
+
+// Sem administrador o bootstrapper instala para o usuário atual; com ele, para todo o computador.
+procedure InstallWebView2();
+var RC: Integer; Ok: Boolean;
+begin
+  SetStatus(CustomMessage('InstallingWebView2'));
+  ExtractTemporaryFile('MicrosoftEdgeWebview2Setup.exe');
+  Ok := Exec(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '', SW_HIDE,
+             ewWaitUntilTerminated, RC);
+  Log(Format('WebView2 Runtime: iniciado=%d código=%d', [Ord(Ok), RC]));
+end;
+
+// Windows 8 (cliente, sem o .1): o app não tem como abrir a janela; recusa a instalação.
+function InitializeSetup(): Boolean;
+begin
+  Result := True;
+  if IsWindows8Client() then begin
+    SuppressibleMsgBox(CustomMessage('Win8NoNative'), mbCriticalError, MB_OK, IDOK);
+    Result := False;
+  end;
+end;
+
+function NeedRestart(): Boolean;
+begin
+  Result := RestartNeeded;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var ErrorCode: Integer; Missing: String;
+begin
+  if CurStep <> ssPostInstall then
+    Exit;
+  if WizardIsTaskSelected('deps') then begin
+    if not DotNet462Installed() then
+      InstallDotNet();
+    if not WebView2Installed() then
+      InstallWebView2();
+  end;
+  // .NET recém-instalado que pede reinício já conta como presente no registro.
+  Missing := MissingList('');
+  if Missing = '' then
+    Exit;
+  if SuppressibleMsgBox(FmtMessage(CustomMessage('LegacyNoNative'), [Missing]), mbConfirmation, MB_YESNO, IDNO) = IDYES then begin
+    if not DotNet462Installed() then
+      ShellExecAsOriginalUser('open', 'https://dotnet.microsoft.com/download/dotnet-framework/net48', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+    if not WebView2Installed() then
+      ShellExecAsOriginalUser('open', 'https://go.microsoft.com/fwlink/p/?LinkId=2124703', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
+  end;
+end;
+#else
 procedure CurStepChanged(CurStep: TSetupStep);
 var ErrorCode: Integer;
 begin
@@ -118,6 +264,7 @@ begin
     if MsgBox(CustomMessage('NoWebView2'), mbConfirmation, MB_YESNO) = IDYES then
       ShellExecAsOriginalUser('open', 'https://developer.microsoft.com/microsoft-edge/webview2/', '', '', SW_SHOWNORMAL, ewNoWait, ErrorCode);
 end;
+#endif
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin

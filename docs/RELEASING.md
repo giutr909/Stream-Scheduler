@@ -30,6 +30,9 @@ python build/build.py
 ```
 
 - [ ] O build passou no `pip-audit`.
+- [ ] Build legacy: `python build/build.py --legacy` (passa no `pip-audit` e no `check_win8_compat.py`).
+      Testar o `-legacy.exe` num Windows 8.1 ou Server 2012 R2 e num Server 2016: com e sem WebView2
+      (sem ele, o instalador deve instalar o WebView2 e o .NET 4.8 e a janela abrir normalmente).
 - [ ] `dist\StreamScheduler\` contém `LICENSE`, `PRIVACY.md` e `THIRD-PARTY-NOTICES.txt`.
 - [ ] Instalar, abrir, desinstalar (testar as duas respostas sobre apagar os dados).
 
@@ -45,4 +48,4 @@ No GitHub, crie a release a partir da tag `vx.y.z`:
 
 - Título: `Stream Scheduler x.y.z`.
 - Descrição: a seção da versão no CHANGELOG, mais o SHA-256 do instalador.
-- Anexe `StreamScheduler-Setup-x.y.z.exe`.
+- Anexe `StreamScheduler-Setup-x.y.z.exe` e `StreamScheduler-Setup-x.y.z-legacy.exe` (com o SHA-256 de cada um).

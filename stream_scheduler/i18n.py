@@ -135,6 +135,19 @@ _CATALOG: dict[str, tuple[str, str]] = {
         "El programador sigue funcionando aquí en la bandeja. Para cerrarlo del todo, haga clic derecho en Salir."),
     "Abrir": ("Open", "Abrir"),
     "Sair (para o agendador)": ("Quit (stops the scheduler)", "Salir (detiene el programador)"),
+    "A janela do {app} não pôde ser aberta:\n{reason}\n\n"
+    "Instale o .NET Framework 4.8 e o Microsoft Edge WebView2 Runtime (o instalador do app "
+    "faz isso automaticamente) e abra o app de novo.\n\nLog: {log}": (
+        "The {app} window could not be opened:\n{reason}\n\n"
+        "Install .NET Framework 4.8 and Microsoft Edge WebView2 Runtime (the app installer "
+        "does this automatically) and open the app again.\n\nLog: {log}",
+        "No se pudo abrir la ventana de {app}:\n{reason}\n\n"
+        "Instale .NET Framework 4.8 y Microsoft Edge WebView2 Runtime (el instalador de la app "
+        "lo hace automáticamente) y abra la app de nuevo.\n\nRegistro: {log}"),
+    ".NET Framework 4.6.2 ou mais novo não encontrado": (
+        ".NET Framework 4.6.2 or newer not found", "No se encontró .NET Framework 4.6.2 o posterior"),
+    "Microsoft Edge WebView2 Runtime não encontrado": (
+        "Microsoft Edge WebView2 Runtime not found", "No se encontró Microsoft Edge WebView2 Runtime"),
     # imagens
     "Não foi possível reduzir a imagem para menos de 2 MB": ("Could not reduce the image below 2 MB",
                                                              "No se pudo reducir la imagen a menos de 2 MB"),

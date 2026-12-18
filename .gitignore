@@ -19,11 +19,14 @@ settings.json
 __pycache__/
 *.pyc
 .venv/
+.venv-legacy/
 venv/
 
 # --- Saída do build
 dist/
 build/work/
+build/work-legacy/
+build/legacy/redist/
 
 # --- Testes e rascunhos locais (não fazem parte do build)
 tests/

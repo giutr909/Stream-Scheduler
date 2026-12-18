@@ -73,6 +73,8 @@ clica em mostrar ou copiar.
 | Servidores de hora: NTP.br, `time.google.com`, `pool.ntp.org` | Obter a hora oficial | Um pacote NTP padrão, sem dados pessoais |
 | `www.google.com` e `www.cloudflare.com` (HTTPS) | Conferir a hora por um canal seguro | Uma requisição simples, só para ler o cabeçalho de data |
 
+| Microsoft (`go.microsoft.com` e servidores de download da Microsoft) | Só no instalador `-legacy` (Windows 8.1 / Server 2012 / 2012 R2 / 2016), e só se faltar o WebView2 ou o .NET Framework 4.8: baixar esses componentes | As requisições padrão dos instaladores oficiais da Microsoft |
+
 Como em qualquer conexão de internet, esses serviços veem o endereço IP do seu computador.
 Nenhum dado é enviado aos mantenedores do Stream Scheduler.
 
